@@ -1,0 +1,169 @@
+/* eslint-disable react-refresh/only-export-components */
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import type { Account, GeoPosition, PlannedVisit, Questionnaire, VisitReport } from './domain/types';
+import type { DataProvider } from './data/provider';
+import { detectHost, selectProvider, type HostInfo } from './data';
+import { reportStore } from './data/reportStore';
+import { getCurrentPosition } from './lib/geo';
+
+interface AppState {
+  host: HostInfo;
+  provider: DataProvider;
+  loading: boolean;
+  error?: string;
+  accounts: Account[];
+  plannedVisits: PlannedVisit[];
+  questionnaires: Questionnaire[];
+  reports: VisitReport[];
+  position?: GeoPosition;
+  positionError?: string;
+  online: boolean;
+  locate(): Promise<GeoPosition | undefined>;
+  accountById(id: string): Account | undefined;
+  createReport(account: Account, subject?: string): Promise<VisitReport>;
+  saveReport(r: VisitReport): Promise<VisitReport>;
+  deleteReport(id: string): Promise<void>;
+  syncReport(r: VisitReport): Promise<VisitReport>;
+  syncAll(): Promise<void>;
+}
+
+const Ctx = createContext<AppState | null>(null);
+
+export function useApp() {
+  const c = useContext(Ctx);
+  if (!c) throw new Error('useApp außerhalb von AppStateProvider');
+  return c;
+}
+
+export function AppStateProvider({ children }: { children: ReactNode }) {
+  const [host, setHost] = useState<HostInfo>({ inPowerApps: false });
+  const [provider, setProvider] = useState<DataProvider>(() => selectProvider({ inPowerApps: false }));
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string>();
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [plannedVisits, setPlannedVisits] = useState<PlannedVisit[]>([]);
+  const [questionnaires, setQuestionnaires] = useState<Questionnaire[]>([]);
+  const [reports, setReports] = useState<VisitReport[]>([]);
+  const [position, setPosition] = useState<GeoPosition>();
+  const [positionError, setPositionError] = useState<string>();
+  const [online, setOnline] = useState(navigator.onLine);
+
+  useEffect(() => {
+    const on = () => setOnline(true);
+    const off = () => setOnline(false);
+    window.addEventListener('online', on);
+    window.addEventListener('offline', off);
+    return () => {
+      window.removeEventListener('online', on);
+      window.removeEventListener('offline', off);
+    };
+  }, []);
+
+  const locate = useCallback(async () => {
+    try {
+      const p = await getCurrentPosition();
+      setPosition(p);
+      setPositionError(undefined);
+      return p;
+    } catch (e) {
+      setPositionError((e as Error).message);
+      return undefined;
+    }
+  }, []);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const h = await detectHost();
+        const p = selectProvider(h);
+        setHost(h);
+        setProvider(p);
+        const [acc, visits, qs, reps] = await Promise.all([
+          p.getAccounts(),
+          p.getPlannedVisits(),
+          p.getQuestionnaires(),
+          reportStore.list(),
+        ]);
+        setAccounts(acc);
+        setPlannedVisits(visits);
+        setQuestionnaires(qs);
+        setReports(reps);
+      } catch (e) {
+        setError((e as Error).message);
+      } finally {
+        setLoading(false);
+      }
+    })();
+    // Standort asynchron ermitteln (State wird erst nach der Geolocation-Antwort gesetzt)
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void locate();
+  }, [locate]);
+
+  const accountMap = useMemo(() => new Map(accounts.map((a) => [a.id, a])), [accounts]);
+  const accountById = useCallback((id: string) => accountMap.get(id), [accountMap]);
+
+  const upsertLocal = (r: VisitReport) =>
+    setReports((prev) => [r, ...prev.filter((x) => x.id !== r.id)].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)));
+
+  const saveReport = useCallback(async (r: VisitReport) => {
+    const saved = await reportStore.save(r);
+    upsertLocal(saved);
+    return saved;
+  }, []);
+
+  const createReport = useCallback(
+    async (account: Account, subject?: string) => {
+      const r: VisitReport = {
+        id: crypto.randomUUID(),
+        accountId: account.id,
+        accountName: account.name,
+        questionnaireId: questionnaires[0]?.id ?? '',
+        subject: subject ?? `Besuch ${account.name}`,
+        visitDate: new Date().toISOString(),
+        notes: '',
+        answers: {},
+        photos: [],
+        status: 'entwurf',
+        updatedAt: new Date().toISOString(),
+      };
+      return saveReport(r);
+    },
+    [questionnaires, saveReport],
+  );
+
+  const deleteReport = useCallback(async (id: string) => {
+    await reportStore.remove(id);
+    setReports((prev) => prev.filter((r) => r.id !== id));
+  }, []);
+
+  const syncReport = useCallback(
+    async (r: VisitReport) => {
+      try {
+        const remoteId = await provider.submitReport(r);
+        return await saveReport({ ...r, remoteId, status: 'synchronisiert', syncError: undefined });
+      } catch (e) {
+        return await saveReport({ ...r, status: 'fehler', syncError: (e as Error).message });
+      }
+    },
+    [provider, saveReport],
+  );
+
+  const syncAll = useCallback(async () => {
+    for (const r of reports.filter((x) => x.status === 'bereit' || x.status === 'fehler')) {
+      await syncReport(r);
+    }
+  }, [reports, syncReport]);
+
+  // Automatisch synchronisieren, sobald wieder Netz da ist
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (online) void syncAll();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [online]);
+
+  const value: AppState = {
+    host, provider, loading, error, accounts, plannedVisits, questionnaires, reports,
+    position, positionError, online, locate, accountById, createReport, saveReport, deleteReport, syncReport, syncAll,
+  };
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
