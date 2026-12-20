@@ -64,6 +64,8 @@ export const appConfig = {
       industry: 'industrycode',
     },
     visitReport: {
+      /** Anzeigename in Modus Master: "M365-Visit Report" – logischen Namen (z. B. <präfix>_m365visitreport) noch bestätigen */
+      displayName: 'M365-Visit Report',
       dataSource: 'TODO_besuchsberichte',
       id: 'TODO_besuchsberichtid',
       subject: 'TODO_name',
@@ -101,26 +103,32 @@ export const appConfig = {
     notes: { dataSource: 'annotations' },
   },
 
-  /** Copilot Studio Agents – TODO: echte Agents aus Modus Master eintragen */
+  /**
+   * Copilot Studio Agents.
+   * Endpunkte kommen aus Umgebungsvariablen (.env.local, siehe .env.example), damit sie
+   * nicht im Code stehen und je Umgebung (Dev/Test/Prod) unterschiedlich sein können.
+   * Einrichtung des Agents: docs/copilot-studio-agent.md
+   */
   copilotAgents: [
     {
       id: 'vertriebsassistent',
       name: 'Vertriebsassistent',
       description: 'Fasst Besuche zusammen, schlägt nächste Schritte vor und formuliert Follow-up-Mails.',
-      tokenEndpoint: '',
-      m365AgentId: '',
+      tokenEndpoint: import.meta.env.VITE_AGENT_VERTRIEB_TOKEN_ENDPOINT ?? '',
+      m365AgentId: import.meta.env.VITE_AGENT_VERTRIEB_M365_ID ?? '',
       quickPrompts: [
         { label: 'Bericht zusammenfassen', prompt: 'Fasse den folgenden Besuchsbericht kurz und prägnant zusammen:' },
         { label: 'Nächste Schritte', prompt: 'Schlage auf Basis dieses Besuchsberichts konkrete nächste Schritte vor:' },
         { label: 'Follow-up-Mail', prompt: 'Formuliere eine freundliche Follow-up-E-Mail an den Kunden zu diesem Besuch:' },
+        { label: 'Fehlende Infos', prompt: 'Welche wichtigen Informationen fehlen in diesem Besuchsbericht noch? Stelle mir gezielte Rückfragen:' },
       ],
     },
     {
       id: 'kundenwissen',
       name: 'Kundenwissen',
       description: 'Beantwortet Fragen zur Kundenhistorie, offenen Angeboten und Verträgen.',
-      tokenEndpoint: '',
-      m365AgentId: '',
+      tokenEndpoint: import.meta.env.VITE_AGENT_KUNDENWISSEN_TOKEN_ENDPOINT ?? '',
+      m365AgentId: import.meta.env.VITE_AGENT_KUNDENWISSEN_M365_ID ?? '',
       quickPrompts: [
         { label: 'Briefing vor dem Termin', prompt: 'Gib mir ein kurzes Briefing für meinen Termin bei diesem Kunden:' },
       ],

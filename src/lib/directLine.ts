@@ -54,7 +54,10 @@ export class CopilotStudioConversation {
     this.onMessage = onMessage;
   }
 
-  async start(userName?: string) {
+  /** Name des Events, mit dem der Berichtskontext an den Agent geht (Trigger "Ereignis empfangen" in Copilot Studio) */
+  static readonly CONTEXT_EVENT = 'besuchsbericht.kontext';
+
+  async start(userName?: string, context?: Record<string, unknown>) {
     const base = new URL(this.tokenEndpoint);
     const apiVersion = base.searchParams.get('api-version') ?? '2022-03-01-preview';
 
@@ -79,6 +82,7 @@ export class CopilotStudioConversation {
 
     // Begrüßung des Agents auslösen
     await this.post({ type: 'event', name: 'startConversation', from: { id: USER_ID, name: userName }, locale: 'de-DE' });
+    if (context) await this.setContext(context);
     this.polling = true;
     void this.poll();
   }
@@ -91,6 +95,11 @@ export class CopilotStudioConversation {
       locale: 'de-DE',
       channelData: context ? { besuchsbericht: context } : undefined,
     });
+  }
+
+  /** Übergibt den aktuellen Besuchsbericht als strukturiertes Event (System.Activity.Value im Agent). */
+  async setContext(context: Record<string, unknown>) {
+    await this.post({ type: 'event', name: CopilotStudioConversation.CONTEXT_EVENT, from: { id: USER_ID }, value: context, locale: 'de-DE' });
   }
 
   stop() {

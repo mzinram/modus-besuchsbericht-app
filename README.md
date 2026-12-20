@@ -24,6 +24,7 @@ Eine mobile Besuchsbericht-App für den Außendienst. Sie ist als **Power Apps C
 src/
   config/appConfig.ts           ← zentrale Konfiguration (Umgebung, Tabellen-Mapping, Agents, Karte)
   domain/types.ts               ← Datenmodell (Account, Fragebogen, Bericht, Foto …)
+  vite-env.d.ts                 ← Typen der Umgebungsvariablen (Agent-Endpunkte)
   data/
     provider.ts                 ← Daten-Interface (UI kennt nur dieses)
     demoProvider.ts, demoData.ts← Beispieldaten für Entwicklung/Präsentation
@@ -59,7 +60,7 @@ Außerhalb des Power-Apps-Hosts läuft die App automatisch mit Beispieldaten (De
    ```bash
    pa app init --display-name "Besuchsbericht" --environment-id <Modus-Master-Environment-ID>
    ```
-3. **Tabellen-Mapping abgleichen:** In `src/config/appConfig.ts` die `TODO_…`-Werte durch die logischen Namen der Besuchsbericht-, Fragebogen-, Fragen- und Antworttabellen aus Modus Master ersetzen.
+3. **Tabellen-Mapping abgleichen:** Die Besuchsbericht-Tabelle heißt in Modus Master **„M365-Visit Report“**. Ihren logischen Namen findest du in make.powerapps.com → Tabellen → M365-Visit Report → Eigenschaften → „Logischer Name“. In `src/config/appConfig.ts` die `TODO_…`-Werte durch die logischen Namen der Besuchsbericht-, Fragebogen-, Fragen- und Antworttabellen aus Modus Master ersetzen.
 4. **Datenquellen hinzufügen**
    ```bash
    pa app add data-source --connector dataverse --table account
@@ -71,7 +72,7 @@ Außerhalb des Power-Apps-Hosts läuft die App automatisch mit Beispieldaten (De
    ```
    Danach `src/data/dataverse/dataSourcesInfo.ts` auf die generierte Datei umstellen (Anleitung steht in der Datei) und in `appConfig.ts` `dataMode: 'dataverse'` setzen.
 5. **Lokal gegen Modus Master testen:** `npm run dev` und `pa app run`, dann die URL **Local Play** öffnen.
-6. **Copilot Studio Agents eintragen:** In `appConfig.copilotAgents` je Agent den Token-Endpoint eintragen (Copilot Studio → Kanäle → Web App) und/oder die M365-Agent-ID.
+6. **Copilot Studio Agent:** Einrichtung und Agent-Anweisungen stehen in [`docs/copilot-studio-agent.md`](docs/copilot-studio-agent.md). Die Endpunkte kommen in `.env.local` (Vorlage: `.env.example`).
 7. **Content Security Policy** (Power Platform Admin Center → Modus Master → Einstellungen → Datenschutz + Sicherheit → Content Security Policy → App):
    - `img-src`: `https://tile.openstreetmap.org` (oder der Kachel-Server, z. B. Azure Maps)
    - `connect-src`: Host des Copilot-Studio-Token-Endpoints und `https://*.directline.botframework.com` bzw. der regionale Direct-Line-Host

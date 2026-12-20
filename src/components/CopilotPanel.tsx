@@ -32,6 +32,8 @@ export function CopilotPanel({ open, onClose, contextText, contextData, onInsert
   const [error, setError] = useState<string>();
   const [m365Available, setM365Available] = useState(false);
   const convRef = useRef<CopilotStudioConversation | null>(null);
+  const contextDataRef = useRef(contextData);
+  useEffect(() => { contextDataRef.current = contextData; }, [contextData]);
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -50,7 +52,7 @@ export function CopilotPanel({ open, onClose, contextText, contextData, onInsert
       setStatus('connecting');
       setError(undefined);
       try {
-        await conv.start(host.userName);
+        await conv.start(host.userName, contextDataRef.current);
         setStatus('ready');
       } catch (e) {
         setStatus('error');
