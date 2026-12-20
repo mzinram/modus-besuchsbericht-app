@@ -64,16 +64,22 @@ export const appConfig = {
       industry: 'industrycode',
     },
     visitReport: {
-      /** Anzeigename in Modus Master: "M365-Visit Report" – logischen Namen (z. B. <präfix>_m365visitreport) noch bestätigen */
+      /**
+       * Tabelle "M365-Visit Report" in Modus Master, logischer Name m365_visitreport.
+       * Tabellenname bestätigt; Spaltennamen folgen der Präfix-Konvention m365_ und werden
+       * beim Hinzufügen der Datenquelle (pa app add data-source) gegen das generierte Modell geprüft.
+       */
       displayName: 'M365-Visit Report',
-      dataSource: 'TODO_besuchsberichte',
-      id: 'TODO_besuchsberichtid',
-      subject: 'TODO_name',
-      account: 'TODO_accountid', // Lookup-Spalte (Navigation Property für @odata.bind)
+      logicalName: 'm365_visitreport',
+      entitySet: 'm365_visitreports',
+      dataSource: 'm365_visitreports',
+      id: 'm365_visitreportid',
+      subject: 'm365_name',
+      account: 'm365_accountid', // Lookup auf Firma (Navigation Property für @odata.bind) – prüfen
       accountEntitySet: 'accounts',
-      visitDate: 'TODO_besuchsdatum',
-      summary: 'TODO_zusammenfassung',
-      questionnaire: 'TODO_fragebogenid',
+      visitDate: 'm365_visitdate', // prüfen
+      summary: 'm365_summary', // prüfen
+      questionnaire: 'm365_questionnaireid', // prüfen
       status: 'statuscode',
     },
     questionnaire: {
@@ -95,8 +101,8 @@ export const appConfig = {
       dataSource: 'TODO_antworten',
       question: 'TODO_frageid',
       questionEntitySet: 'TODO_fragen',
-      visitReport: 'TODO_besuchsberichtid',
-      visitReportEntitySet: 'TODO_besuchsberichte',
+      visitReport: 'm365_visitreportid', // Lookup auf M365-Visit Report – prüfen
+      visitReportEntitySet: 'm365_visitreports',
       value: 'TODO_antwort',
     },
     /** Fotos werden als Notizen (annotation) am Besuchsbericht abgelegt */

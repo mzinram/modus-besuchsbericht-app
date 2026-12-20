@@ -156,7 +156,7 @@ export const dataverseProvider: DataProvider = {
           filename: photo.fileName,
           mimetype: 'image/jpeg',
           documentbody: photo.dataUrl.split(',')[1],
-          [`objectid_${v.dataSource}@odata.bind`]: `/${v.dataSource}(${remoteId})`,
+          [`objectid_${v.logicalName}@odata.bind`]: `/${v.entitySet}(${remoteId})`,
         }),
       );
     }

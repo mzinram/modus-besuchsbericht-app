@@ -60,12 +60,12 @@ Außerhalb des Power-Apps-Hosts läuft die App automatisch mit Beispieldaten (De
    ```bash
    pa app init --display-name "Besuchsbericht" --environment-id <Modus-Master-Environment-ID>
    ```
-3. **Tabellen-Mapping abgleichen:** Die Besuchsbericht-Tabelle heißt in Modus Master **„M365-Visit Report“**. Ihren logischen Namen findest du in make.powerapps.com → Tabellen → M365-Visit Report → Eigenschaften → „Logischer Name“. In `src/config/appConfig.ts` die `TODO_…`-Werte durch die logischen Namen der Besuchsbericht-, Fragebogen-, Fragen- und Antworttabellen aus Modus Master ersetzen.
+3. **Tabellen-Mapping abgleichen:** Die Besuchsbericht-Tabelle heißt in Modus Master **„M365-Visit Report“** (logischer Name `m365_visitreport`, ist eingetragen). Die mit „prüfen“ markierten Spaltennamen gegen das generierte Modell abgleichen und in `src/config/appConfig.ts` die übrigen `TODO_…`-Werte durch die logischen Namen der Besuchsbericht-, Fragebogen-, Fragen- und Antworttabellen aus Modus Master ersetzen.
 4. **Datenquellen hinzufügen**
    ```bash
    pa app add data-source --connector dataverse --table account
    pa app add data-source --connector dataverse --table annotation
-   pa app add data-source --connector dataverse --table <besuchsbericht>
+   pa app add data-source --connector dataverse --table m365_visitreport
    pa app add data-source --connector dataverse --table <fragebogen>
    pa app add data-source --connector dataverse --table <frage>
    pa app add data-source --connector dataverse --table <antwort>
