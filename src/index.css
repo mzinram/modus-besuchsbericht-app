@@ -557,11 +557,18 @@ input[type="range"] { width: 100%; accent-color: var(--navy); }
 .map-pin.tour { background: var(--magenta); opacity: 1; }
 .map-pin-host { background: none; border: 0; }
 /* Feine Linien zwischen den Kacheln (Rundung bei Zoom-Animation/Skalierung): Kacheln minimal überlappen */
-.map-wrap .leaflet-tile-container img.leaflet-tile { width: 256.75px !important; height: 256.75px !important; }
+.map-wrap .tiles-256 img.leaflet-tile { width: 257px !important; height: 257px !important; }
+.map-wrap .tiles-512 img.leaflet-tile { width: 513px !important; height: 513px !important; }
+.map-wrap img.leaflet-tile { outline: 1px solid transparent; }
 .map-wrap .leaflet-container { background: #e9edf0; }
 
 /* Tourplanung */
-.route-panel { padding: 16px; display: flex; flex-direction: column; gap: 10px; flex: none; max-height: 55%; overflow: auto; }
+.route-panel { padding: 16px; display: flex; flex-direction: column; gap: 10px; flex: none; }
+/* Tourmodus: die ganze Spalte scrollt, nichts wird unten abgeschnitten */
+.map-side.planning { overflow-y: auto; overscroll-behavior: contain; padding-bottom: 8px; }
+.map-side.planning > * { flex-shrink: 0; }
+.map-side.planning .card { flex: none !important; }
+.map-side.planning .map-list { overflow: visible; }
 .route-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .route-head > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .route-head strong { color: var(--navy); font-size: 17px; }
@@ -590,7 +597,6 @@ input[type="range"] { width: 100%; accent-color: var(--navy); }
   .map-wrap { height: 52vh; order: -1; }
   .map-side .card { max-height: none; }
   .map-list { overflow: visible; }
-  .route-panel { max-height: none; }
 }
 @media (max-width: 600px) {
   .map-float .btn > span { display: none; }

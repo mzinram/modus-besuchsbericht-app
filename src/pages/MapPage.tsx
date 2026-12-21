@@ -28,7 +28,6 @@ interface RouteState { route?: DriveRoute; error?: string; busy: boolean }
 export function MapPage({ onStart, onOpenReport }: Props) {
   const { provider, position, positionError, locate, accounts, reports, mapKey } = useApp();
   const [radius, setRadius] = useState(appConfig.map.nearbyRadiusKm);
-  const [nearby, setNearby] = useState<Account[]>([]);
   const [filter, setFilter] = useState<Filter>('alle');
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<Account>();
@@ -38,12 +37,26 @@ export function MapPage({ onStart, onOpenReport }: Props) {
   const [optimize, setOptimize] = useState(false);
   const [routeState, setRouteState] = useState<RouteState>({ busy: false });
 
+  // Umkreis: aus den bereits geladenen Firmen berechnen (zuverlässig, sofort) und um die
+  // Dataverse-Abfrage ergänzen, falls dort weitere Firmen liegen. Fehler der Abfrage stören nicht.
+  const [remoteNearby, setRemoteNearby] = useState<Account[]>([]);
   useEffect(() => {
     if (!position) return;
     let cancelled = false;
-    provider.getAccountsInArea(position.latitude, position.longitude, radius).then((list) => !cancelled && setNearby(list));
+    provider
+      .getAccountsInArea(position.latitude, position.longitude, radius)
+      .then((list) => !cancelled && setRemoteNearby(list))
+      .catch(() => !cancelled && setRemoteNearby([]));
     return () => { cancelled = true; };
   }, [provider, position, radius]);
+  const nearby = useMemo(() => {
+    if (!position) return [];
+    const local = accounts.filter(
+      (a) => a.latitude != null && a.longitude != null && distanceKm(position.latitude, position.longitude, a.latitude, a.longitude) <= radius,
+    );
+    const ids = new Set(local.map((a) => a.id));
+    return [...local, ...remoteNearby.filter((a) => !ids.has(a.id))];
+  }, [accounts, remoteNearby, position, radius]);
 
   // Ohne Standort oder bei einer Suche: alle Firmen; sonst die Firmen im Umkreis
   const searching = search.trim().length > 0;
@@ -147,7 +160,7 @@ export function MapPage({ onStart, onOpenReport }: Props) {
 
   return (
     <div className="map-layout">
-      <div className="map-side">
+      <div className={cx('map-side', planning && 'planning')}>
         <div className="section-head">
           <div>
             <h2 style={{ fontSize: 22 }}>Firmen in der Nähe</h2>

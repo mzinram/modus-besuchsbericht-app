@@ -20,6 +20,8 @@ export interface TileLayerDef {
   maxZoom: number;
   /** Zusätzliche Ebene darüber, z. B. Straßennamen auf dem Satellitenbild */
   overlayUrl?: string;
+  /** Kachelgröße in Pixeln (Azure Maps: 512 → halb so viele Kachelkanten und Abrufe) */
+  tileSize: number;
 }
 
 /** Schlüssel aus .env.local (nur Fallback, wenn die Umgebungsvariable leer ist) */
@@ -30,7 +32,7 @@ function azureTile(key: string, tilesetId: string): string {
   const params = new URLSearchParams({
     'api-version': '2024-04-01',
     tilesetId,
-    tileSize: '256',
+    tileSize: '512',
     language: appConfig.speech.language,
     view: 'Auto',
     'subscription-key': key,
@@ -43,10 +45,10 @@ const azureAttribution = `&copy; ${new Date().getFullYear()} Microsoft, &copy; T
 
 export function buildTileLayers(key: string | undefined): TileLayerDef[] {
   if (!key) {
-    return [{ id: 'road', name: 'Karte', url: appConfig.map.tileUrl, attribution: appConfig.map.attribution, maxZoom: 19 }];
+    return [{ id: 'road', name: 'Karte', url: appConfig.map.tileUrl, attribution: appConfig.map.attribution, maxZoom: 19, tileSize: 256 }];
   }
   return [
-    { id: 'road', name: 'Karte', url: azureTile(key, 'microsoft.base.road'), attribution: azureAttribution, maxZoom: 22 },
+    { id: 'road', name: 'Karte', url: azureTile(key, 'microsoft.base.road'), attribution: azureAttribution, maxZoom: 22, tileSize: 512 },
     {
       id: 'satellite',
       name: 'Satellit',
@@ -54,6 +56,7 @@ export function buildTileLayers(key: string | undefined): TileLayerDef[] {
       overlayUrl: azureTile(key, 'microsoft.base.labels.road'),
       attribution: `${azureAttribution}, &copy; Airbus`,
       maxZoom: 19,
+      tileSize: 512,
     },
   ];
 }

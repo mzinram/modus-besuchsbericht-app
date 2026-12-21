@@ -16,6 +16,16 @@ const pin = (cls: string, label?: string) =>
     popupAnchor: [0, -28],
   });
 
+/** Leaflet-Optionen je Kachelgröße: 512er-Kacheln eine Zoomstufe tiefer anfordern */
+const tileProps = (size: number, maxZoom: number) => ({
+  tileSize: size,
+  zoomOffset: size === 512 ? -1 : 0,
+  minZoom: size === 512 ? 1 : 0,
+  maxZoom,
+  maxNativeZoom: Math.min(maxZoom, 19),
+  className: `tiles-${size}`,
+});
+
 const meIcon = L.divIcon({ className: 'map-pin-host', html: '<div class="map-me"></div>', iconSize: [18, 18], iconAnchor: [9, 9] });
 
 /**
@@ -85,14 +95,14 @@ export function AccountMap({ accounts, focusIds, highlightIds, position, radiusK
           {tileLayers.map((l, i) => (
             <LayersControl.BaseLayer key={l.id} name={l.name} checked={i === 0}>
               <LayerGroup>
-                <TileLayer url={l.url} attribution={l.attribution} maxZoom={l.maxZoom} maxNativeZoom={Math.min(l.maxZoom, 19)} />
-                {l.overlayUrl && <TileLayer url={l.overlayUrl} maxZoom={l.maxZoom} maxNativeZoom={Math.min(l.maxZoom, 19)} />}
+                <TileLayer url={l.url} attribution={l.attribution} {...tileProps(l.tileSize, l.maxZoom)} />
+                {l.overlayUrl && <TileLayer url={l.overlayUrl} {...tileProps(l.tileSize, l.maxZoom)} />}
               </LayerGroup>
             </LayersControl.BaseLayer>
           ))}
         </LayersControl>
       ) : (
-        <TileLayer key={tileLayers[0].url} url={tileLayers[0].url} attribution={tileLayers[0].attribution} maxZoom={tileLayers[0].maxZoom} />
+        <TileLayer key={tileLayers[0].url} url={tileLayers[0].url} attribution={tileLayers[0].attribution} {...tileProps(tileLayers[0].tileSize, tileLayers[0].maxZoom)} />
       )}
       <Resize />
       <FitBounds points={points} fitKey={fitKey} />
