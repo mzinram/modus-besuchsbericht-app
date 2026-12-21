@@ -52,10 +52,19 @@ const settingsFor = (s: SdkAgentSettings) =>
   });
 
 /** Zugriffstoken für Copilot Studio – still aus dem Cache, sonst Anmeldung im Popup */
-export async function getAgentToken(s: SdkAgentSettings, interactive: boolean): Promise<string | undefined> {
+export async function getAgentToken(s: SdkAgentSettings, interactive: boolean, forceConsent = false): Promise<string | undefined> {
   const { app, ready } = getMsal(s);
   await ready;
-  const scopes = [CopilotStudioClient.scopeFromSettings(settingsFor(s))];
+  // Ausdrücklich die benötigte Berechtigung anfordern (nicht „.default“): Ein Token aus der Zeit
+  // vor der Freigabe in Entra passt dann nicht mehr, und Entra fragt die Zustimmung nach.
+  const resource = new URL(CopilotStudioClient.scopeFromSettings(settingsFor(s))).origin;
+  const scopes = [`${resource}/CopilotStudio.Copilots.Invoke`];
+  if (forceConsent) {
+    await app.clearCache();
+    const r = await app.acquireTokenPopup({ scopes, prompt: 'consent' });
+    app.setActiveAccount(r.account);
+    return r.accessToken;
+  }
   const account: AccountInfo | undefined = app.getActiveAccount() ?? app.getAllAccounts()[0];
   if (account) {
     try {
@@ -188,8 +197,20 @@ export class AgentsSdkConversation {
 
   /** Stellt eine Frage; liefert die Antworttexte und Vorschläge des Agents */
   async ask(question: string): Promise<{ texts: string[]; suggestions: string[] }> {
+    try {
+      return await this.askOnce(question, false);
+    } catch (e) {
+      // Token ohne CopilotStudio.Copilots.Invoke: einmal neu anmelden und zustimmen lassen
+      if (!/InsufficientDelegatedPermissions/.test((e as Error).message)) throw e;
+      this.client = undefined;
+      this.conversationId = undefined;
+      return await this.askOnce(question, true);
+    }
+  }
+
+  private async askOnce(question: string, forceConsent: boolean): Promise<{ texts: string[]; suggestions: string[] }> {
     if (!this.client || !this.conversationId) {
-      const token = await getAgentToken(this.settings, true);
+      const token = await getAgentToken(this.settings, true, forceConsent);
       if (!token) throw new Error('Anmeldung abgebrochen');
       this.client = new CopilotStudioClient(settingsFor(this.settings), token);
       const { result: start, raw } = await tapStreams(() => this.client!.startConversationWithResponse(true));
