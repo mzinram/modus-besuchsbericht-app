@@ -14,6 +14,8 @@ interface Props {
 
 type Filter = 'alle' | 'kunde' | 'interessent';
 
+const maxRadius = 300;
+
 /** Karte mit Firmen in der Nähe – inkl. Navigation und spontanem Besuch. */
 export function MapPage({ onOpenReport }: Props) {
   const { provider, position, positionError, locate, accounts, reports, createReport } = useApp();
@@ -30,8 +32,9 @@ export function MapPage({ onOpenReport }: Props) {
     return () => { cancelled = true; };
   }, [provider, position, radius]);
 
-  // Ohne Standort: alle Firmen anzeigen
-  const source = position ? nearby : accounts;
+  // Ohne Standort oder bei einer Suche: alle Firmen; sonst die Firmen im Umkreis
+  const searching = search.trim().length > 0;
+  const source = position && !searching ? nearby : accounts;
 
   const list = useMemo(() => {
     const s = search.trim().toLowerCase();
@@ -42,9 +45,22 @@ export function MapPage({ onOpenReport }: Props) {
         ...a,
         distance: position && a.latitude != null ? distanceKm(position.latitude, position.longitude, a.latitude, a.longitude!) : undefined,
       }))
-      .filter((a) => a.distance == null || a.distance <= radius)
+      .filter((a) => searching || a.distance == null || a.distance <= radius)
       .sort((a, b) => (a.distance ?? 0) - (b.distance ?? 0));
-  }, [source, filter, search, position, radius]);
+  }, [source, filter, search, searching, position, radius]);
+
+  /** Nächste Firmen außerhalb des Umkreises, wenn darin keine liegt */
+  const nearestOutside = useMemo(() => {
+    if (!position || list.length > 0 || searching) return [];
+    return accounts
+      .filter((a) => a.latitude != null && a.longitude != null)
+      .map((a) => ({ a, d: distanceKm(position.latitude, position.longitude, a.latitude!, a.longitude!) }))
+      .sort((x, y) => x.d - y.d)
+      .slice(0, 5);
+  }, [accounts, position, list.length, searching]);
+  const suggestedRadius = nearestOutside.length
+    ? Math.ceil(nearestOutside[Math.min(4, nearestOutside.length - 1)].d / 5) * 5
+    : undefined;
 
   const startVisit = async (a: Account) => {
     const existing = reports.find((r) => r.accountId === a.id && r.status === 'entwurf');
@@ -89,7 +105,7 @@ export function MapPage({ onOpenReport }: Props) {
         {position && (
           <div className="radius">
             <Caption1>Umkreis: {radius} km</Caption1>
-            <Slider min={1} max={100} value={radius} onChange={(_, d) => setRadius(d.value)} />
+            <Slider min={1} max={Math.max(maxRadius, radius)} value={radius} onChange={(_, d) => setRadius(d.value)} />
           </div>
         )}
       </div>
@@ -106,7 +122,20 @@ export function MapPage({ onOpenReport }: Props) {
         </Card>
       )}
 
-      <Subtitle2 className="section-title">{position ? `${list.length} Firmen in der Nähe` : `${list.length} Firmen`}</Subtitle2>
+      <Subtitle2 className="section-title">
+        {searching ? `${list.length} Treffer` : position ? `${list.length} Firmen im Umkreis von ${radius} km` : `${list.length} Firmen`}
+      </Subtitle2>
+      {nearestOutside.length > 0 && (
+        <MessageBar intent="info" layout="multiline">
+          <MessageBarBody>
+            Im Umkreis von {radius} km liegt keine Firma. Die nächste ist {nearestOutside[0].a.name}
+            {nearestOutside[0].a.city ? ` in ${nearestOutside[0].a.city}` : ''} ({formatDistance(nearestOutside[0].d)}).
+          </MessageBarBody>
+          {suggestedRadius && suggestedRadius > radius && (
+            <Button size="small" onClick={() => setRadius(suggestedRadius)}>Umkreis auf {suggestedRadius} km erweitern</Button>
+          )}
+        </MessageBar>
+      )}
       <div className="list">
         {list.map((a) => (
           <Card key={a.id} className={`account-row${selected?.id === a.id ? ' active' : ''}`} onClick={() => setSelected(a)}>

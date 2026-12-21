@@ -5,6 +5,8 @@ import type { DataProvider } from './data/provider';
 import { detectHost, selectProvider, type HostInfo } from './data';
 import { reportStore } from './data/reportStore';
 import { getCurrentPosition } from './lib/geo';
+import { buildTimeMapKey } from './lib/mapTiles';
+import { appConfig } from './config/appConfig';
 
 export interface NewReportOptions {
   appointmentId?: string;
@@ -21,6 +23,8 @@ interface AppState {
   error?: string;
   /** Fehler beim Laden einzelner Datenquellen, für den Hinweis oben in der App */
   loadErrors: string[];
+  /** Azure-Maps-Schlüssel (Umgebungsvariable oder .env.local), undefined = OpenStreetMap */
+  mapKey?: string;
   accounts: Account[];
   plannedVisits: PlannedVisit[];
   questionnaires: Questionnaire[];
@@ -51,6 +55,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string>();
   const [loadErrors, setLoadErrors] = useState<string[]>([]);
+  const [mapKey, setMapKey] = useState<string | undefined>(buildTimeMapKey);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [plannedVisits, setPlannedVisits] = useState<PlannedVisit[]>([]);
   const [questionnaires, setQuestionnaires] = useState<Questionnaire[]>([]);
@@ -110,6 +115,10 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         take(qs, 'Fragebögen', setQuestionnaires);
         take(reps, 'Lokale Berichte', setReports);
         setLoadErrors(errs);
+        // Kartenschlüssel nachladen; ein Fehler hier betrifft nur die Kartenbilder
+        p.getEnvironmentVariable(appConfig.map.azureMapsKeyVariable)
+          .then((k) => { if (k) setMapKey(k); })
+          .catch((e) => console.warn('[Besuchsbericht] Azure-Maps-Schlüssel nicht lesbar', e));
       } catch (e) {
         setError((e as Error).message);
       } finally {
@@ -188,7 +197,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   }, [online]);
 
   const value: AppState = {
-    host, provider, loading, error, loadErrors, accounts, plannedVisits, questionnaires, reports,
+    host, provider, loading, error, loadErrors, mapKey, accounts, plannedVisits, questionnaires, reports,
     position, positionError, online, locate, accountById, createReport, saveReport, deleteReport, syncReport, syncAll,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

@@ -24,6 +24,9 @@ export const demoProvider: DataProvider = {
     await delay();
     return demoQuestionnaires;
   },
+  async getEnvironmentVariable() {
+    return undefined;
+  },
   async submitReport(report) {
     await delay(800);
     return `demo-${report.id}`;

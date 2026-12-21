@@ -13,4 +13,6 @@ export interface DataProvider {
   getQuestionnaires(): Promise<Questionnaire[]>;
   /** Überträgt einen Bericht inkl. Antworten und Fotos. Gibt die Remote-ID zurück. */
   submitReport(report: VisitReport): Promise<string>;
+  /** Wert einer Umgebungsvariablen (Power Platform), z. B. den Azure-Maps-Schlüssel */
+  getEnvironmentVariable(schemaName: string): Promise<string | undefined>;
 }

@@ -57,6 +57,16 @@
           "entitySetName": "modus_besuchsantworts",
           "logicalName": "modus_besuchsantwort",
           "isHidden": false
+        },
+        "environmentvariabledefinitions": {
+          "entitySetName": "environmentvariabledefinitions",
+          "logicalName": "environmentvariabledefinition",
+          "isHidden": false
+        },
+        "environmentvariablevalues": {
+          "entitySetName": "environmentvariablevalues",
+          "logicalName": "environmentvariablevalue",
+          "isHidden": false
         }
       },
       "environmentVariableName": ""

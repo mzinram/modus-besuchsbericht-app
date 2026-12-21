@@ -184,6 +184,11 @@ export const appConfig = {
     defaultCenter: [51.1657, 10.4515] as [number, number],
     defaultZoom: 6,
     nearbyRadiusKm: 15,
+    /**
+     * Umgebungsvariable in MODUS Master mit dem Azure-Maps-Schlüssel. Die App liest sie beim Start;
+     * VITE_AZURE_MAPS_KEY (.env.local) wird nur genutzt, wenn sie leer ist.
+     */
+    azureMapsKeyVariable: 'modus_AzureMapsKey',
   },
 
   speech: { language: 'de-DE' },

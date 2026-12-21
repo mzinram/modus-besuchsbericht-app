@@ -1,10 +1,11 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { MapContainer, Marker, Popup, TileLayer, Circle, LayersControl, LayerGroup, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import type { Account, GeoPosition } from '../domain/types';
 import { appConfig } from '../config/appConfig';
-import { tileLayers } from '../lib/mapTiles';
+import { buildTileLayers } from '../lib/mapTiles';
+import { useApp } from '../AppState';
 
 const pin = (cls: string, label?: string) =>
   L.divIcon({
@@ -37,6 +38,8 @@ interface Props {
 }
 
 export function AccountMap({ accounts, position, radiusKm, selectedId, onSelect, renderPopup, numbered }: Props) {
+  const { mapKey } = useApp();
+  const tileLayers = useMemo(() => buildTileLayers(mapKey), [mapKey]);
   const withCoords = accounts.filter((a) => a.latitude != null && a.longitude != null);
   const points: [number, number][] = [
     ...withCoords.map((a) => [a.latitude!, a.longitude!] as [number, number]),
@@ -46,7 +49,7 @@ export function AccountMap({ accounts, position, radiusKm, selectedId, onSelect,
   return (
     <MapContainer center={appConfig.map.defaultCenter} zoom={appConfig.map.defaultZoom} className="map" zoomControl={false}>
       {tileLayers.length > 1 ? (
-        <LayersControl position="bottomleft">
+        <LayersControl key={mapKey ? 'azure' : 'osm'} position="bottomleft">
           {tileLayers.map((l, i) => (
             <LayersControl.BaseLayer key={l.id} name={l.name} checked={i === 0}>
               <LayerGroup>
@@ -57,7 +60,7 @@ export function AccountMap({ accounts, position, radiusKm, selectedId, onSelect,
           ))}
         </LayersControl>
       ) : (
-        <TileLayer url={tileLayers[0].url} attribution={tileLayers[0].attribution} maxZoom={tileLayers[0].maxZoom} />
+        <TileLayer key={tileLayers[0].url} url={tileLayers[0].url} attribution={tileLayers[0].attribution} maxZoom={tileLayers[0].maxZoom} />
       )}
       <FitBounds points={points} />
       {position && (

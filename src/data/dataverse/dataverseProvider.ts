@@ -108,6 +108,28 @@ export const dataverseProvider: DataProvider = {
       }));
   },
 
+  /** Aktueller Wert hat Vorrang vor dem Standardwert der Definition */
+  async getEnvironmentVariable(schemaName) {
+    const safe = schemaName.replace(/'/g, "''");
+    const defs = await unwrap(
+      client().retrieveMultipleRecordsAsync<Row>('environmentvariabledefinitions', {
+        select: ['environmentvariabledefinitionid', 'defaultvalue'],
+        filter: `schemaname eq '${safe}'`,
+        top: 1,
+      }),
+    );
+    const def = defs[0];
+    if (!def) return undefined;
+    const values = await unwrap(
+      client().retrieveMultipleRecordsAsync<Row>('environmentvariablevalues', {
+        select: ['value'],
+        filter: `_environmentvariabledefinitionid_value eq ${String(def.environmentvariabledefinitionid)}`,
+        top: 1,
+      }),
+    );
+    return str(values[0]?.value) ?? str(def.defaultvalue);
+  },
+
   async getQuestionnaires() {
     const q = cfg.questionnaire;
     const f = cfg.question;
