@@ -1,6 +1,6 @@
 import { getClient, type IOperationResult } from '@microsoft/power-apps/data';
-import type { DataProvider } from '../provider';
-import type { Account, AnswerValue, PlannedVisit, Question, Questionnaire, VisitReport } from '../../domain/types';
+import type { DataProvider, ReportPage } from '../provider';
+import type { Account, AnswerValue, Contact, PlannedVisit, Question, Questionnaire, RemoteReportSummary, VisitReport } from '../../domain/types';
 import { appConfig } from '../../config/appConfig';
 import { boundingBox } from '../../lib/geo';
 import { dataSourcesInfo } from './dataSourcesInfo';
@@ -45,12 +45,62 @@ const accountSelect = Object.entries(cfg.accounts)
   .filter(([k]) => k !== 'dataSource')
   .map(([, v]) => v);
 
-/** Antwortwert der App → Text in modus_antwort */
-function answerToText(q: Question | undefined, v: AnswerValue): string {
+/**
+ * Antwortwert der App → Text in modus_antwort.
+ * Format wie im bestehenden Besuchsassistenten: "Ja"/"Nein", Bewertung als "1"–"5", Mehrfachauswahl mit "; ".
+ */
+export function answerToText(_q: Question | undefined, v: AnswerValue): string {
+  if (v == null) return '';
   if (Array.isArray(v)) return v.join('; ');
   if (typeof v === 'boolean') return v ? 'Ja' : 'Nein';
-  if (q?.type === 'rating' && typeof v === 'number') return `${v} von 5`;
   return String(v);
+}
+
+/** Text aus modus_antwort → Antwortwert der App (Gegenstück zu answerToText) */
+export function textToAnswer(q: Question, text: string): AnswerValue {
+  const t = text.trim();
+  if (!t) return null;
+  switch (q.type) {
+    case 'yesno':
+      return /^(ja|yes|true|1)$/i.test(t) ? true : /^(nein|no|false|0)$/i.test(t) ? false : null;
+    case 'rating': {
+      const n = Number.parseInt(t, 10); // auch ältere Werte wie "3 von 5"
+      return n >= 1 && n <= 5 ? n : null;
+    }
+    case 'number': {
+      const n = Number(t.replace(',', '.'));
+      return Number.isFinite(n) ? n : null;
+    }
+    case 'multichoice':
+      return t.split(/;\s*/).filter(Boolean);
+    default:
+      return t;
+  }
+}
+
+const isEmpty = (v: AnswerValue | undefined) => v == null || v === '' || (Array.isArray(v) && v.length === 0);
+
+const reportSelect = () => {
+  const v = cfg.visitReport;
+  return [
+    v.id, v.subject, v.visitDate, v.location, `_${v.accountNav}_value`, `_${v.contactNav}_value`,
+    `_${v.questionnaireNav}_value`, 'modifiedon',
+  ];
+};
+
+function toSummary(r: Row): RemoteReportSummary {
+  const v = cfg.visitReport;
+  return {
+    remoteId: String(r[v.id]),
+    subject: String(r[v.subject] ?? ''),
+    visitDate: str(r[v.visitDate]) ?? '',
+    accountId: str(r[`_${v.accountNav}_value`]) ?? '',
+    accountName: str(r[`_${v.accountNav}_value${FORMATTED}`]) ?? '',
+    contactName: str(r[`_${v.contactNav}_value${FORMATTED}`]),
+    location: str(r[v.location]),
+    questionnaireId: str(r[`_${v.questionnaireNav}_value`]),
+    modifiedOn: str(r.modifiedon),
+  };
 }
 
 export const dataverseProvider: DataProvider = {
@@ -106,6 +156,96 @@ export const dataverseProvider: DataProvider = {
         start: String(r.scheduledstart),
         subject: String(r.subject ?? ''),
       }));
+  },
+
+  async getContacts(accountId) {
+    const rows = await unwrap(
+      client().retrieveMultipleRecordsAsync<Row>('contacts', {
+        select: ['contactid', 'fullname', 'jobtitle', 'emailaddress1', 'telephone1'],
+        filter: `_parentcustomerid_value eq ${accountId} and statecode eq 0`,
+        orderBy: ['fullname asc'],
+        top: 200,
+      }),
+    );
+    return rows.map<Contact>((r) => ({
+      id: String(r.contactid),
+      name: str(r.fullname) ?? 'Kontakt ohne Namen',
+      jobTitle: str(r.jobtitle),
+      email: str(r.emailaddress1),
+      phone: str(r.telephone1),
+    }));
+  },
+
+  async listReports(search, next): Promise<ReportPage> {
+    const v = cfg.visitReport;
+    const q = search.trim().replace(/'/g, "''");
+    const res = await client().retrieveMultipleRecordsAsync<Row>(v.dataSource, {
+      select: reportSelect(),
+      filter: `statecode eq 0${q ? ` and contains(${v.subject},'${q}')` : ''}`,
+      orderBy: [`${v.visitDate} desc`, `${v.id} asc`],
+      maxPageSize: 30,
+      skipToken: next,
+    });
+    if (!res.success) {
+      const e = res.error as { message?: string } | undefined;
+      throw new Error(e?.message ?? 'Besuchsberichte konnten nicht geladen werden');
+    }
+    return { items: (res.data ?? []).map(toSummary), next: res.skipToken };
+  },
+
+  async loadReport(remoteId, questionnaires) {
+    const v = cfg.visitReport;
+    const ans = cfg.answer;
+    const r = await unwrap(
+      client().retrieveRecordAsync<Row>(v.dataSource, remoteId, {
+        select: [
+          ...reportSelect(), v.notes, v.summary, v.nextSteps, v.agreements, v.reason, v.initialAppointment,
+          v.aiSummary, `_${v.appointmentNav}_value`,
+        ],
+      }),
+    );
+    const sum = toSummary(r);
+    const questionnaire = questionnaires.find((x) => x.id === sum.questionnaireId);
+    const answers: Record<string, AnswerValue> = {};
+    if (questionnaire) {
+      const rows = await unwrap(
+        client().retrieveMultipleRecordsAsync<Row>(ans.dataSource, {
+          select: [ans.questionValue, ans.value],
+          filter: `${ans.visitReportValue} eq ${remoteId} and statecode eq 0`,
+        }),
+      );
+      for (const row of rows) {
+        const qn = questionnaire.questions.find((x) => x.id === String(row[ans.questionValue]));
+        if (qn) answers[qn.id] = textToAnswer(qn, String(row[ans.value] ?? ''));
+      }
+    }
+    const reason = num(r[v.reason]);
+    return {
+      id: crypto.randomUUID(),
+      remoteId,
+      mode: sum.questionnaireId ? 'questionnaire' : 'spontaneous',
+      accountId: sum.accountId,
+      accountName: sum.accountName,
+      questionnaireId: sum.questionnaireId ?? '',
+      contactId: str(r[`_${v.contactNav}_value`]),
+      contactName: sum.contactName,
+      location: sum.location,
+      appointmentId: str(r[`_${v.appointmentNav}_value`]),
+      subject: sum.subject,
+      visitDate: sum.visitDate || new Date().toISOString(),
+      notes: str(r[v.notes]) ?? '',
+      summary: str(r[v.summary]),
+      aiSummary: str(r[v.aiSummary]),
+      nextSteps: str(r[v.nextSteps]),
+      agreements: str(r[v.agreements]),
+      reason,
+      initialAppointment: typeof r[v.initialAppointment] === 'boolean' ? (r[v.initialAppointment] as boolean) : undefined,
+      answers,
+      photos: [],
+      status: 'synchronisiert',
+      remoteModifiedOn: sum.modifiedOn,
+      updatedAt: new Date().toISOString(),
+    };
   },
 
   /** Aktueller Wert hat Vorrang vor dem Standardwert der Definition */
@@ -177,7 +317,7 @@ export const dataverseProvider: DataProvider = {
     const ans = cfg.answer;
 
     const record: Row = {
-      [v.subject]: report.subject,
+      [v.subject]: (report.subject || `Besuch ${report.accountName}`).slice(0, 100),
       [v.visitDate]: report.visitDate,
       [v.notes]: report.notes,
       [`${v.accountNav}@odata.bind`]: bind(v.accountEntitySet, report.accountId),
@@ -186,7 +326,11 @@ export const dataverseProvider: DataProvider = {
     if (report.appointmentId) record[`${v.appointmentNav}@odata.bind`] = bind(v.appointmentEntitySet, report.appointmentId);
     if (report.reason != null) record[v.reason] = report.reason;
     if (report.initialAppointment != null) record[v.initialAppointment] = report.initialAppointment;
-    if (report.nextSteps) record[v.nextSteps] = report.nextSteps;
+    // Textfelder immer schreiben, damit auch Löschungen ankommen
+    record[v.nextSteps] = report.nextSteps ?? '';
+    record[v.agreements] = report.agreements ?? '';
+    record[v.location] = (report.location ?? '').slice(0, 100);
+    if (report.contactId) record[`${v.contactNav}@odata.bind`] = bind(v.contactEntitySet, report.contactId);
     if (report.summary) record[v.summary] = report.summary;
     if (report.checkIn) {
       record[v.latitude] = report.checkIn.latitude.toFixed(6);
@@ -195,6 +339,13 @@ export const dataverseProvider: DataProvider = {
 
     let remoteId = report.remoteId;
     if (remoteId) {
+      // Schutz vor dem Überschreiben: wurde der Bericht seit dem Öffnen in Dataverse geändert?
+      if (report.remoteModifiedOn) {
+        const current = await unwrap(client().retrieveRecordAsync<Row>(v.dataSource, remoteId, { select: ['modifiedon'] }));
+        if (str(current.modifiedon) && str(current.modifiedon) !== report.remoteModifiedOn) {
+          throw new Error('Der Bericht wurde inzwischen im CRM geändert. Bitte die Eingaben sichern und den Bericht neu öffnen.');
+        }
+      }
       await unwrap(client().updateRecordAsync<Row, Row>(v.dataSource, remoteId, record));
     } else {
       const created = await unwrap(client().createRecordAsync<Row, Row>(v.dataSource, record));
@@ -213,13 +364,14 @@ export const dataverseProvider: DataProvider = {
 
     for (const q of questions) {
       const value = report.answers[q.id];
-      if (value == null || value === '' || (Array.isArray(value) && value.length === 0)) continue;
+      const existingId = existingByQuestion.get(q.id);
+      // Leere Antworten nur schreiben, wenn es schon eine gibt (dann wird sie geleert)
+      if (isEmpty(value) && !existingId) continue;
       const row: Row = {
-        [ans.name]: q.text.slice(0, 100),
-        [ans.value]: answerToText(q, value),
+        [ans.name]: q.text.slice(0, 500),
+        [ans.value]: answerToText(q, value ?? null),
         [ans.order]: q.order,
       };
-      const existingId = existingByQuestion.get(q.id);
       if (existingId) {
         await unwrap(client().updateRecordAsync<Row, Row>(ans.dataSource, existingId, row));
       } else {
@@ -246,6 +398,7 @@ export const dataverseProvider: DataProvider = {
       );
       photo.uploaded = true;
     }
-    return remoteId;
+    const after = await client().retrieveRecordAsync<Row>(v.dataSource, remoteId, { select: ['modifiedon'] });
+    return { remoteId, modifiedOn: after.success ? str(after.data?.modifiedon) : undefined };
   },
 };

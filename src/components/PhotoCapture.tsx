@@ -1,17 +1,18 @@
 import { useRef, useState } from 'react';
-import { Button, Input, Spinner } from '@fluentui/react-components';
 import { CameraAddRegular, DeleteRegular, ImageAddRegular } from '@fluentui/react-icons';
 import type { Photo } from '../domain/types';
 import { fileToPhoto } from '../lib/photos';
 import { useApp } from '../AppState';
+import { Button, Spinner, TextInput } from './ui';
 
 interface Props {
   photos: Photo[];
   onChange: (photos: Photo[]) => void;
+  disabled?: boolean;
 }
 
 /** Fotos vor Ort aufnehmen (Kamera) oder aus der Galerie wählen, mit Bildunterschrift. */
-export function PhotoCapture({ photos, onChange }: Props) {
+export function PhotoCapture({ photos, onChange, disabled }: Props) {
   const { position } = useApp();
   const cameraRef = useRef<HTMLInputElement>(null);
   const galleryRef = useRef<HTMLInputElement>(null);
@@ -29,15 +30,11 @@ export function PhotoCapture({ photos, onChange }: Props) {
   };
 
   return (
-    <div className="photos">
+    <div className="photos" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div className="photo-actions">
-        <Button icon={<CameraAddRegular />} appearance="primary" onClick={() => cameraRef.current?.click()}>
-          Foto aufnehmen
-        </Button>
-        <Button icon={<ImageAddRegular />} onClick={() => galleryRef.current?.click()}>
-          Aus Galerie
-        </Button>
-        {busy && <Spinner size="tiny" />}
+        <Button icon={<CameraAddRegular />} variant="primary" disabled={disabled} onClick={() => cameraRef.current?.click()}>Foto aufnehmen</Button>
+        <Button icon={<ImageAddRegular />} disabled={disabled} onClick={() => galleryRef.current?.click()}>Aus Galerie</Button>
+        {busy && <Spinner size="sm" label="Bild wird verkleinert…" />}
       </div>
       <input ref={cameraRef} hidden type="file" accept="image/*" capture="environment" onChange={(e) => { void handleFiles(e.target.files); e.target.value = ''; }} />
       <input ref={galleryRef} hidden type="file" accept="image/*" multiple onChange={(e) => { void handleFiles(e.target.files); e.target.value = ''; }} />
@@ -46,19 +43,14 @@ export function PhotoCapture({ photos, onChange }: Props) {
           {photos.map((p) => (
             <figure key={p.id} className="photo-card">
               <img src={p.dataUrl} alt={p.caption || p.fileName} />
-              <Button
-                className="photo-delete"
-                size="small"
-                shape="circular"
-                icon={<DeleteRegular />}
-                aria-label="Foto entfernen"
-                onClick={() => onChange(photos.filter((x) => x.id !== p.id))}
-              />
-              <Input
-                size="small"
+              {!p.uploaded && (
+                <Button className="photo-del" size="sm" pill icon={<DeleteRegular />} aria-label="Foto entfernen" onClick={() => onChange(photos.filter((x) => x.id !== p.id))} />
+              )}
+              <TextInput
                 placeholder="Bildunterschrift"
                 value={p.caption ?? ''}
-                onChange={(_, d) => onChange(photos.map((x) => (x.id === p.id ? { ...x, caption: d.value } : x)))}
+                disabled={p.uploaded}
+                onChange={(e) => onChange(photos.map((x) => (x.id === p.id ? { ...x, caption: e.target.value } : x)))}
               />
             </figure>
           ))}

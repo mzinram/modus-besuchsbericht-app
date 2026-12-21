@@ -50,13 +50,42 @@ export interface Photo {
 
 export type ReportStatus = 'entwurf' | 'bereit' | 'synchronisiert' | 'fehler';
 
+export type VisitMode = 'questionnaire' | 'spontaneous';
+
+export interface Contact {
+  id: string;
+  name: string;
+  jobTitle?: string;
+  email?: string;
+  phone?: string;
+}
+
+/** Eintrag der Berichtsliste aus Dataverse (ohne Antworten) */
+export interface RemoteReportSummary {
+  remoteId: string;
+  subject: string;
+  visitDate: string;
+  accountId: string;
+  accountName: string;
+  contactName?: string;
+  location?: string;
+  questionnaireId?: string;
+  modifiedOn?: string;
+}
+
 export interface VisitReport {
   id: string;
+  /** Mit Fragebogen oder Spontanbesuch (ohne Fragebogen) */
+  mode: VisitMode;
   /** Dataverse-ID nach erfolgreicher Synchronisierung */
   remoteId?: string;
   accountId: string;
   accountName: string;
   questionnaireId: string;
+  contactId?: string;
+  contactName?: string;
+  /** Ort (m365_location) */
+  location?: string;
   subject: string;
   visitDate: string;
   notes: string;
@@ -64,7 +93,13 @@ export interface VisitReport {
   reason?: number;
   initialAppointment?: boolean;
   nextSteps?: string;
+  /** Vereinbarungen (m365_agreements) */
+  agreements?: string;
   summary?: string;
+  /** KI-Zusammenfassung aus Dataverse, nur Anzeige */
+  aiSummary?: string;
+  /** modifiedon in Dataverse beim Laden; schützt vor dem Überschreiben fremder Änderungen */
+  remoteModifiedOn?: string;
   /** Verknüpfter Termin (appointment), falls aus der Tagesplanung gestartet */
   appointmentId?: string;
   answers: Record<string, AnswerValue>;

@@ -1,15 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Button, Dropdown, Option, OverlayDrawer, DrawerHeader, DrawerHeaderTitle, DrawerBody,
-  MessageBar, MessageBarBody, Textarea, Spinner, Caption1,
-} from '@fluentui/react-components';
-import { DismissRegular, SendRegular, BotSparkleRegular, OpenRegular } from '@fluentui/react-icons';
+import { SendRegular, BotSparkleRegular, OpenRegular, ArrowDownloadRegular } from '@fluentui/react-icons';
 import { isCopilotEnabled, sendPromptToCopilot, showCopilot } from '@microsoft/power-apps/copilot';
 import { appConfig, type CopilotAgentConfig } from '../config/appConfig';
 import { CopilotStudioConversation, type ChatMessage } from '../lib/directLine';
 import { askAgentViaConnector, connectorAvailable } from '../lib/copilotConnector';
 import { DictationButton } from './DictationButton';
 import { useApp } from '../AppState';
+import { Button, Notice, Select, Sheet, Spinner, TextArea } from './ui';
+
+export interface InsertTarget {
+  label: string;
+  apply: (text: string) => void;
+}
 
 interface Props {
   open: boolean;
@@ -17,13 +19,13 @@ interface Props {
   /** Textueller Kontext (z. B. aktueller Besuchsbericht), der an Prompts angehängt wird */
   contextText?: string;
   contextData?: Record<string, unknown>;
-  /** Übernimmt eine Agent-Antwort in den Bericht */
-  onInsert?: (text: string) => void;
+  /** Wohin eine Agent-Antwort im Bericht übernommen werden kann */
+  insertTargets?: InsertTarget[];
 }
 
 const agents: CopilotAgentConfig[] = appConfig.copilotAgents;
 
-export function CopilotPanel({ open, onClose, contextText, contextData, onInsert }: Props) {
+export function CopilotPanel({ open, onClose, contextText, contextData, insertTargets }: Props) {
   const { host } = useApp();
   const [agentId, setAgentId] = useState<string | undefined>(agents[0]?.id);
   const agent = useMemo(() => agents.find((a) => a.id === agentId), [agentId]);
@@ -116,83 +118,89 @@ export function CopilotPanel({ open, onClose, contextText, contextData, onInsert
   const chatEnabled = useConnector || directLine;
 
   return (
-    <OverlayDrawer open={open} onOpenChange={(_, d) => !d.open && onClose()} position="end" size="medium" className="copilot-drawer">
-      <DrawerHeader>
-        <DrawerHeaderTitle action={<Button appearance="subtle" icon={<DismissRegular />} onClick={onClose} aria-label="Schließen" />}>
-          <BotSparkleRegular /> Copilot
-        </DrawerHeaderTitle>
-        <Dropdown value={agent?.name} selectedOptions={agentId ? [agentId] : []} onOptionSelect={(_, d) => setAgentId(d.optionValue)}>
-          {agents.map((a) => <Option key={a.id} value={a.id} text={a.name}>{a.name}</Option>)}
-        </Dropdown>
-        {agent && <Caption1>{agent.description}</Caption1>}
-      </DrawerHeader>
-      <DrawerBody className="copilot-body">
-        {!chatEnabled && !m365 && (
-          <MessageBar intent="info">
-            <MessageBarBody>
-              {agent?.connectorAgentName
-                ? host.inPowerApps
-                  ? 'Der Copilot-Studio-Connector ist noch nicht als Datenquelle in der App hinzugefügt.'
-                  : 'Der Agent ist verbunden, sobald die App in Power Apps läuft (lokal: „pa app run“). Im Demo-Modus ist er nicht erreichbar.'
-                : 'Dieser Agent ist noch nicht verbunden. Bitte Agent-Name, Token-Endpoint oder M365-Agent-ID in src/config/appConfig.ts eintragen.'}
-            </MessageBarBody>
-          </MessageBar>
-        )}
-        {error && <MessageBar intent="error"><MessageBarBody>{error}</MessageBarBody></MessageBar>}
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title={<><BotSparkleRegular /> Copilot</>}
+      subtitle={contextText ? 'Kennt den aktuellen Besuchsbericht' : 'Ihre Copilot-Studio-Agents'}
+      headerExtra={
+        agents.length > 1 ? (
+          <div className="agent-select">
+            <Select aria-label="Agent" value={agentId ?? ''} onChange={(e) => setAgentId(e.target.value)}>
+              {agents.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+            </Select>
+            {agent && <p>{agent.description}</p>}
+          </div>
+        ) : undefined
+      }
+    >
+      <div className="copilot-hero">
+        <BotSparkleRegular />
+        <div><strong>{agent?.name ?? 'Kein Agent'}</strong><p>{agent?.description}</p></div>
+      </div>
+      {!chatEnabled && !m365 && (
+        <Notice tone="info">
+          {agent?.connectorAgentName
+            ? host.inPowerApps
+              ? 'Der Copilot-Studio-Connector ist noch nicht als Datenquelle in der App hinzugefügt.'
+              : 'Der Agent ist verbunden, sobald die App in Power Apps läuft. Im Demo-Modus ist er nicht erreichbar.'
+            : 'Dieser Agent ist noch nicht verbunden. Bitte Agent-Name, Token-Endpoint oder M365-Agent-ID in src/config/appConfig.ts eintragen.'}
+        </Notice>
+      )}
+      {error && <Notice tone="danger">{error}</Notice>}
 
-        <div className="quick-prompts">
-          {agent?.quickPrompts.map((qp) => (
-            <Button
-              key={qp.label}
-              size="small"
-              shape="circular"
-              disabled={!chatEnabled && !m365}
-              onClick={() => (useConnector ? send(qp.label, qp.prompt) : directLine ? send(qp.label, withContext(qp.prompt)) : sendToM365(qp.prompt))}
-            >
-              {qp.label}
-            </Button>
-          ))}
-          {m365 && (
-            <Button size="small" shape="circular" icon={<OpenRegular />} onClick={() => showCopilot()}>
-              M365 Copilot öffnen
-            </Button>
-          )}
-        </div>
+      <div className="quick">
+        {agent?.quickPrompts.map((qp) => (
+          <button
+            key={qp.label}
+            type="button"
+            className="chip"
+            disabled={!chatEnabled && !m365}
+            onClick={() => (useConnector ? send(qp.label, qp.prompt) : directLine ? send(qp.label, withContext(qp.prompt)) : sendToM365(qp.prompt))}
+          >
+            {qp.label}
+          </button>
+        ))}
+        {m365 && <button type="button" className="chip" onClick={() => showCopilot()}><OpenRegular /> M365 Copilot öffnen</button>}
+      </div>
 
-        {chatEnabled && (
-          <>
-            <div className="chat">
-              {directLine && status === 'connecting' && <Spinner size="small" label="Verbinde mit Agent…" />}
-              {messages.map((m) => (
-                <div key={m.id} className={`bubble ${m.from}`}>
-                  <div className="bubble-text">{m.text}</div>
-                  {m.from === 'bot' && onInsert && m.text && (
-                    <Button size="small" appearance="transparent" onClick={() => onInsert(m.text)}>In Bericht übernehmen</Button>
-                  )}
-                  {m.suggestedActions && (
-                    <div className="quick-prompts">
-                      {m.suggestedActions.map((s) => <Button key={s} size="small" shape="circular" onClick={() => send(s)}>{s}</Button>)}
-                    </div>
-                  )}
-                </div>
-              ))}
-              {thinking && <Spinner size="tiny" label="MOVI denkt nach…" labelPosition="after" />}
-              <div ref={endRef} />
-            </div>
-            <div className="chat-input">
-              <Textarea
-                value={input}
-                placeholder="Nachricht an den Agent…"
-                onChange={(_, d) => setInput(d.value)}
-                onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send(input); } }}
-                resize="none"
-              />
-              <DictationButton onText={(t) => setInput((p) => (p ? `${p} ${t}` : t))} />
-              <Button appearance="primary" icon={<SendRegular />} disabled={useConnector ? thinking : status !== 'ready'} onClick={() => send(input)} aria-label="Senden" />
-            </div>
-          </>
-        )}
-      </DrawerBody>
-    </OverlayDrawer>
+      {chatEnabled && (
+        <>
+          <div className="chat">
+            {directLine && status === 'connecting' && <Spinner size="sm" label="Verbinde mit Agent…" />}
+            {messages.map((m) => (
+              <div key={m.id} className={`bubble ${m.from}`}>
+                <div>{m.text}</div>
+                {m.from === 'bot' && m.text && insertTargets?.length ? (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                    {insertTargets.map((t) => (
+                      <button key={t.label} type="button" className="insert" onClick={() => t.apply(m.text)}><ArrowDownloadRegular /> {t.label}</button>
+                    ))}
+                  </div>
+                ) : null}
+                {m.suggestedActions && (
+                  <div className="quick">
+                    {m.suggestedActions.map((sa) => <button key={sa} type="button" className="chip" onClick={() => send(sa)}>{sa}</button>)}
+                  </div>
+                )}
+              </div>
+            ))}
+            {thinking && <Spinner size="sm" label={`${agent?.name ?? 'Agent'} denkt nach…`} />}
+            <div ref={endRef} />
+          </div>
+          <div className="chat-input">
+            <TextArea
+              rows={1}
+              value={input}
+              placeholder="Nachricht an den Agent…"
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send(input); } }}
+            />
+            <DictationButton onText={(t) => setInput((p) => (p ? `${p} ${t}` : t))} />
+            <Button variant="primary" icon={<SendRegular />} disabled={useConnector ? thinking : status !== 'ready'} onClick={() => send(input)} aria-label="Senden" />
+          </div>
+        </>
+      )}
+    </Sheet>
   );
 }

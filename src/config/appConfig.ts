@@ -92,6 +92,10 @@ export const appConfig = {
       reason: 'm365_gesprachsgrund', // Gesprächsgrund (Optionssatz)
       initialAppointment: 'm365_initialappointment', // Ersttermin
       aiSummary: 'modus_kizusammenfassung', // KI-Zusammenfassung
+      location: 'm365_location', // Ort
+      agreements: 'm365_agreements', // Vereinbarungen
+      contactNav: 'm365_contactid', // Lookup Ansprechpartner
+      contactEntitySet: 'contacts',
       latitude: 'm365_breite', // Text
       longitude: 'm365_lange', // Text
     },

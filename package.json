@@ -10,7 +10,6 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@fluentui/react-components": "^9.75.3",
     "@fluentui/react-icons": "^2.0.348",
     "@microsoft/power-apps": "^1.2.5",
     "idb-keyval": "^6.3.0",

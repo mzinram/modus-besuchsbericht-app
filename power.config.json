@@ -67,6 +67,11 @@
           "entitySetName": "environmentvariablevalues",
           "logicalName": "environmentvariablevalue",
           "isHidden": false
+        },
+        "kontakte": {
+          "entitySetName": "contacts",
+          "logicalName": "contact",
+          "isHidden": false
         }
       },
       "environmentVariableName": ""

@@ -1,4 +1,15 @@
-import type { Account, PlannedVisit, Questionnaire, VisitReport } from '../domain/types';
+import type { Account, Contact, PlannedVisit, Questionnaire, RemoteReportSummary, VisitReport } from '../domain/types';
+
+export interface SubmitResult {
+  remoteId: string;
+  modifiedOn?: string;
+}
+
+export interface ReportPage {
+  items: RemoteReportSummary[];
+  /** Fortsetzung für die nächste Seite */
+  next?: string;
+}
 
 /**
  * Abstraktion der Datenquelle. Die UI kennt nur dieses Interface –
@@ -11,8 +22,15 @@ export interface DataProvider {
   getAccountsInArea(lat: number, lng: number, radiusKm: number): Promise<Account[]>;
   getPlannedVisits(): Promise<PlannedVisit[]>;
   getQuestionnaires(): Promise<Questionnaire[]>;
+  /** Ansprechpartner einer Firma */
+  getContacts(accountId: string): Promise<Contact[]>;
+  /** Besuchsberichte aus Dataverse, neueste zuerst, seitenweise */
+  listReports(search: string, next?: string): Promise<ReportPage>;
+  /** Vollständiger Bericht inkl. Antworten, als lokaler Entwurf zum Bearbeiten */
+  loadReport(remoteId: string, questionnaires: Questionnaire[]): Promise<VisitReport>;
   /** Überträgt einen Bericht inkl. Antworten und Fotos. Gibt die Remote-ID zurück. */
-  submitReport(report: VisitReport): Promise<string>;
+  /** Schreibt den Bericht samt Antworten und Fotos; liefert ID und neuen Änderungsstempel */
+  submitReport(report: VisitReport): Promise<SubmitResult>;
   /** Wert einer Umgebungsvariablen (Power Platform), z. B. den Azure-Maps-Schlüssel */
   getEnvironmentVariable(schemaName: string): Promise<string | undefined>;
 }

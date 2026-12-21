@@ -1,6 +1,6 @@
 /* eslint-disable react-refresh/only-export-components */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import type { Account, GeoPosition, PlannedVisit, Questionnaire, VisitReport } from './domain/types';
+import type { Account, GeoPosition, PlannedVisit, Questionnaire, VisitMode, VisitReport } from './domain/types';
 import type { DataProvider } from './data/provider';
 import { detectHost, selectProvider, type HostInfo } from './data';
 import { reportStore } from './data/reportStore';
@@ -14,6 +14,8 @@ export interface NewReportOptions {
   reason?: number;
   /** Name des vorzuschlagenden Fragebogens, z. B. "Spontantermin" */
   questionnaireName?: string;
+  /** Besuchsart; ohne Angabe: Spontanbesuch bei Gesprächsgrund 4, sonst mit Fragebogen */
+  mode?: VisitMode;
 }
 
 interface AppState {
@@ -34,7 +36,9 @@ interface AppState {
   online: boolean;
   locate(): Promise<GeoPosition | undefined>;
   accountById(id: string): Account | undefined;
-  createReport(account: Account, subject?: string, opts?: NewReportOptions): Promise<VisitReport>;
+  createReport(account: Account | undefined, subject?: string, opts?: NewReportOptions): Promise<VisitReport>;
+  /** Öffnet einen Bericht aus Dataverse als bearbeitbaren lokalen Entwurf */
+  openRemoteReport(remoteId: string): Promise<VisitReport>;
   saveReport(r: VisitReport): Promise<VisitReport>;
   deleteReport(id: string): Promise<void>;
   syncReport(r: VisitReport): Promise<VisitReport>;
@@ -143,17 +147,21 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const createReport = useCallback(
-    async (account: Account, subject?: string, opts?: NewReportOptions) => {
+    async (account: Account | undefined, subject?: string, opts?: NewReportOptions) => {
+      const mode: VisitMode = opts?.mode ?? (opts?.reason === 4 ? 'spontaneous' : 'questionnaire');
       const questionnaire =
-        questionnaires.find((q) => opts?.questionnaireName && q.name === opts.questionnaireName) ?? questionnaires[0];
+        questionnaires.find((q) => opts?.questionnaireName && q.name === opts.questionnaireName) ??
+        (mode === 'questionnaire' ? questionnaires[0] : undefined);
       const r: VisitReport = {
         id: crypto.randomUUID(),
-        accountId: account.id,
-        accountName: account.name,
+        mode,
+        accountId: account?.id ?? '',
+        accountName: account?.name ?? '',
+        location: account?.city,
         questionnaireId: questionnaire?.id ?? '',
         appointmentId: opts?.appointmentId,
         reason: opts?.reason,
-        subject: subject ?? `Besuch ${account.name}`,
+        subject: subject ?? (account ? `Besuch ${account.name}` : ''),
         visitDate: new Date().toISOString(),
         notes: '',
         answers: {},
@@ -166,6 +174,17 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     [questionnaires, saveReport],
   );
 
+  const openRemoteReport = useCallback(
+    async (remoteId: string) => {
+      const local = reports.find((x) => x.remoteId === remoteId);
+      // Ungesendete lokale Änderungen nicht überschreiben
+      if (local && local.status !== 'synchronisiert') return local;
+      const loaded = await provider.loadReport(remoteId, questionnaires);
+      return saveReport(local ? { ...loaded, id: local.id, photos: local.photos } : loaded);
+    },
+    [provider, questionnaires, reports, saveReport],
+  );
+
   const deleteReport = useCallback(async (id: string) => {
     await reportStore.remove(id);
     setReports((prev) => prev.filter((r) => r.id !== id));
@@ -174,8 +193,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const syncReport = useCallback(
     async (r: VisitReport) => {
       try {
-        const remoteId = await provider.submitReport(r);
-        return await saveReport({ ...r, remoteId, status: 'synchronisiert', syncError: undefined });
+        const { remoteId, modifiedOn } = await provider.submitReport(r);
+        return await saveReport({ ...r, remoteId, remoteModifiedOn: modifiedOn, status: 'synchronisiert', syncError: undefined });
       } catch (e) {
         return await saveReport({ ...r, status: 'fehler', syncError: (e as Error).message });
       }
@@ -198,7 +217,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
 
   const value: AppState = {
     host, provider, loading, error, loadErrors, mapKey, accounts, plannedVisits, questionnaires, reports,
-    position, positionError, online, locate, accountById, createReport, saveReport, deleteReport, syncReport, syncAll,
+    position, positionError, online, locate, accountById, createReport, openRemoteReport, saveReport, deleteReport, syncReport, syncAll,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

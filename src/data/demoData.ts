@@ -1,4 +1,4 @@
-import type { Account, PlannedVisit, Questionnaire } from '../domain/types';
+import type { Account, Contact, PlannedVisit, Questionnaire, RemoteReportSummary } from '../domain/types';
 
 // Fiktive Beispieldaten für Entwicklung und Präsentation (Raum Köln/Düsseldorf).
 export const demoAccounts: Account[] = [
@@ -82,5 +82,45 @@ export const demoQuestionnaires: Questionnaire[] = [
       { id: 'fb4-4', order: 40, type: 'longtext', text: "Notizen zum Gespräch" },
       { id: 'fb4-5', order: 50, type: 'rating', text: "Wie zufrieden sind Sie mit uns?" },
     ],
+  },
+];
+
+// Ansprechpartner je Firma (fiktiv)
+export const demoContacts: Record<string, Contact[]> = {
+  a1: [
+    { id: 'c1', name: 'Sabine Krüger', jobTitle: 'Geschäftsführerin', email: 'sabine.krueger@example.com' },
+    { id: 'c2', name: 'Thomas Brandt', jobTitle: 'Leiter Einkauf' },
+  ],
+  a4: [{ id: 'c3', name: 'Martin Schulze', jobTitle: 'Technischer Leiter' }],
+  a6: [
+    { id: 'c4', name: 'Dr. Anna Becker', jobTitle: 'Vorständin Vertrieb' },
+    { id: 'c5', name: 'Jens Hoffmann', jobTitle: 'Qualitätsmanagement' },
+  ],
+  a10: [{ id: 'c6', name: 'Lena Wagner', jobTitle: 'CIO' }],
+};
+
+const daysAgo = (n: number, h = 10) => {
+  const d = new Date(today);
+  d.setDate(d.getDate() - n);
+  d.setHours(h, 0, 0, 0);
+  return d.toISOString();
+};
+
+// Bereits übertragene Besuchsberichte (fiktiv) für die Berichtsliste
+export const demoRemoteReports: (RemoteReportSummary & { notes: string; agreements?: string; nextSteps?: string; reason?: number; contactId?: string; aiSummary?: string })[] = [
+  {
+    remoteId: 'r1', subject: 'Strategiegespräch Digitalisierung Vertrieb', visitDate: daysAgo(2), accountId: 'a2', accountName: 'Domblick Logistik AG',
+    contactName: 'Peter Lange', location: 'Köln', questionnaireId: 'fb1', modifiedOn: daysAgo(2, 15), reason: 2,
+    notes: 'Kunde plant die Ablösung der Excel-Tourenplanung. Hohe Priorität für Q2.', agreements: 'Demo-Termin mit IT und Disposition vereinbart.',
+    nextSteps: 'Angebot für Workshop bis Freitag.', aiSummary: '## Überblick\n- Ablösung Excel-Tourenplanung\n- Entscheidung im Q2',
+  },
+  {
+    remoteId: 'r2', subject: 'Spontanbesuch Ehrenfeld Elektrotechnik', visitDate: daysAgo(5, 14), accountId: 'a3', accountName: 'Ehrenfeld Elektrotechnik KG',
+    location: 'Köln', modifiedOn: daysAgo(5, 16), reason: 4, notes: 'Kurzer Austausch am Empfang, Interesse an Service-Modul.',
+  },
+  {
+    remoteId: 'r3', subject: 'Jahresgespräch Rhein-Erft Energie', visitDate: daysAgo(12, 9), accountId: 'a8', accountName: 'Rhein-Erft Energie GmbH',
+    contactName: 'Claudia Schmitz', location: 'Hürth', questionnaireId: 'fb2', modifiedOn: daysAgo(11, 11), reason: 1,
+    notes: 'Zufrieden mit dem Support, Wunsch nach Schulung für neue Mitarbeitende.', nextSteps: 'Schulungsangebot senden.',
   },
 ];
