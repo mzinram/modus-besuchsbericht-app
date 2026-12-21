@@ -233,3 +233,25 @@ export class AgentsSdkConversation {
     return { texts, suggestions };
   }
 }
+
+/**
+ * Token für Microsoft Graph (SharePoint-Dateien lesen) – gleiche App-Registrierung und Anmeldung wie MOVI.
+ * Voraussetzung: delegierte Graph-Berechtigung Files.Read.All in der App-Registrierung.
+ */
+export async function getGraphToken(s: Pick<SdkAgentSettings, 'tenantId' | 'clientId'>, interactive: boolean): Promise<string | undefined> {
+  const { app, ready } = getMsal({ ...s, environmentId: '', schemaName: '' });
+  await ready;
+  const scopes = ['https://graph.microsoft.com/Files.Read.All'];
+  const account: AccountInfo | undefined = app.getActiveAccount() ?? app.getAllAccounts()[0];
+  if (account) {
+    try {
+      return (await app.acquireTokenSilent({ scopes, account })).accessToken;
+    } catch (e) {
+      if (!(e instanceof InteractionRequiredAuthError) && !interactive) throw e;
+    }
+  }
+  if (!interactive) return undefined;
+  const r = await app.acquireTokenPopup({ scopes, prompt: account ? undefined : 'select_account' });
+  app.setActiveAccount(r.account);
+  return r.accessToken;
+}
