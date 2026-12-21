@@ -16,6 +16,13 @@ export interface CopilotAgentConfig {
   /** Kurzbeschreibung, wofür der Agent gedacht ist */
   description: string;
   /**
+   * Schema-Name des Agents (Copilot Studio → Kanäle → Web App → Verbindungszeichenfolge).
+   * Bevorzugter Weg: Aufruf über den Copilot-Studio-Connector der Code App
+   * (ExecuteCopilotAsyncV2) – läuft mit der Anmeldung des Benutzers, ohne eigene
+   * App-Registrierung und ohne CSP-Freigaben.
+   */
+  connectorAgentName?: string;
+  /**
    * Token-Endpoint des Copilot-Studio-Agents
    * (Copilot Studio → Einstellungen → Kanäle → Web App / Mobile App → "Token Endpoint").
    * Wird genutzt, um per Direct Line eine Unterhaltung direkt in der App zu führen.
@@ -134,37 +141,32 @@ export const appConfig = {
       visitReportEntitySet: 'm365_visitreports',
     },
     appointments: { dataSource: 'appointments' },
+    /** Copilot-Studio-Connector (pa app add data-source --connector shared_microsoftcopilotstudio) */
+    copilotStudio: { dataSource: 'microsoftcopilotstudio', operation: 'ExecuteCopilotAsyncV2' },
     /** Fotos werden als Notizen (annotation) am Besuchsbericht abgelegt */
     notes: { dataSource: 'annotations' },
   },
 
   /**
    * Copilot Studio Agents.
-   * Endpunkte kommen aus Umgebungsvariablen (.env.local, siehe .env.example), damit sie
-   * nicht im Code stehen und je Umgebung (Dev/Test/Prod) unterschiedlich sein können.
+   * Standard: Aufruf über den Copilot-Studio-Connector (connectorAgentName).
+   * Optional: Direct-Line-Token-Endpoint bzw. M365-Agent-ID aus .env.local (siehe .env.example).
    * Einrichtung des Agents: docs/copilot-studio-agent.md
    */
   copilotAgents: [
     {
-      id: 'vertriebsassistent',
-      name: 'Vertriebsassistent',
-      description: 'Fasst Besuche zusammen, schlägt nächste Schritte vor und formuliert Follow-up-Mails.',
-      tokenEndpoint: import.meta.env.VITE_AGENT_VERTRIEB_TOKEN_ENDPOINT ?? '',
-      m365AgentId: import.meta.env.VITE_AGENT_VERTRIEB_M365_ID ?? '',
+      id: 'movi',
+      name: 'Movi – Besuchsassistent',
+      description: 'Fasst Besuche zusammen, schlägt nächste Schritte vor, formuliert Follow-up-Mails und fragt fehlende Infos nach.',
+      // Agent in MODUS Master (Umgebung 66b5f2af-c71f-e8df-a92c-7efc82da8e46)
+      connectorAgentName: 'cr8cf_movi._twjJ1l',
+      tokenEndpoint: import.meta.env.VITE_AGENT_MOVI_TOKEN_ENDPOINT ?? '',
+      m365AgentId: import.meta.env.VITE_AGENT_MOVI_M365_ID ?? '',
       quickPrompts: [
         { label: 'Bericht zusammenfassen', prompt: 'Fasse den folgenden Besuchsbericht kurz und prägnant zusammen:' },
         { label: 'Nächste Schritte', prompt: 'Schlage auf Basis dieses Besuchsberichts konkrete nächste Schritte vor:' },
         { label: 'Follow-up-Mail', prompt: 'Formuliere eine freundliche Follow-up-E-Mail an den Kunden zu diesem Besuch:' },
         { label: 'Fehlende Infos', prompt: 'Welche wichtigen Informationen fehlen in diesem Besuchsbericht noch? Stelle mir gezielte Rückfragen:' },
-      ],
-    },
-    {
-      id: 'kundenwissen',
-      name: 'Kundenwissen',
-      description: 'Beantwortet Fragen zur Kundenhistorie, offenen Angeboten und Verträgen.',
-      tokenEndpoint: import.meta.env.VITE_AGENT_KUNDENWISSEN_TOKEN_ENDPOINT ?? '',
-      m365AgentId: import.meta.env.VITE_AGENT_KUNDENWISSEN_M365_ID ?? '',
-      quickPrompts: [
         { label: 'Briefing vor dem Termin', prompt: 'Gib mir ein kurzes Briefing für meinen Termin bei diesem Kunden:' },
       ],
     },

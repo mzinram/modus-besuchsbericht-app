@@ -7,6 +7,7 @@ import { DismissRegular, SendRegular, BotSparkleRegular, OpenRegular } from '@fl
 import { isCopilotEnabled, sendPromptToCopilot, showCopilot } from '@microsoft/power-apps/copilot';
 import { appConfig, type CopilotAgentConfig } from '../config/appConfig';
 import { CopilotStudioConversation, type ChatMessage } from '../lib/directLine';
+import { askAgentViaConnector, connectorAvailable } from '../lib/copilotConnector';
 import { DictationButton } from './DictationButton';
 import { useApp } from '../AppState';
 
@@ -29,9 +30,13 @@ export function CopilotPanel({ open, onClose, contextText, contextData, onInsert
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [status, setStatus] = useState<'idle' | 'connecting' | 'ready' | 'error'>('idle');
+  const [thinking, setThinking] = useState(false);
   const [error, setError] = useState<string>();
   const [m365Available, setM365Available] = useState(false);
   const convRef = useRef<CopilotStudioConversation | null>(null);
+  // Bevorzugt: Copilot-Studio-Connector (Anmeldung des Benutzers). Fallback: Direct Line.
+  const useConnector = !!agent?.connectorAgentName && host.inPowerApps && connectorAvailable();
+  const directLine = !useConnector && !!agent?.tokenEndpoint;
   const contextDataRef = useRef(contextData);
   useEffect(() => { contextDataRef.current = contextData; }, [contextData]);
   const endRef = useRef<HTMLDivElement>(null);
@@ -43,7 +48,7 @@ export function CopilotPanel({ open, onClose, contextText, contextData, onInsert
 
   // Direct-Line-Unterhaltung aufbauen, sobald Panel offen und Agent mit Token-Endpoint gewählt
   useEffect(() => {
-    if (!open || !agent?.tokenEndpoint) return;
+    if (!open || !agent?.tokenEndpoint || useConnector) return;
     const conv = new CopilotStudioConversation(agent.tokenEndpoint, (m) => setMessages((prev) => [...prev, m]));
     convRef.current = conv;
     void (async () => {
@@ -60,30 +65,47 @@ export function CopilotPanel({ open, onClose, contextText, contextData, onInsert
       }
     })();
     return () => conv.stop();
-  }, [open, agent, host.userName]);
+  }, [open, agent, host.userName, useConnector]);
 
   useEffect(() => endRef.current?.scrollIntoView({ behavior: 'smooth' }), [messages]);
 
-  const send = async (text: string) => {
-    if (!text.trim()) return;
-    setMessages((prev) => [...prev, { id: crypto.randomUUID(), from: 'user', text, timestamp: new Date().toISOString() }]);
+  const withContext = (prompt: string) => (contextText ? `${prompt}\n\n${contextText}` : prompt);
+
+  /** display = Text in der Sprechblase, payload = was an den Agent geht (inkl. Kontext) */
+  const send = async (display: string, payload = display) => {
+    if (!display.trim()) return;
+    setMessages((prev) => [...prev, { id: crypto.randomUUID(), from: 'user', text: display, timestamp: new Date().toISOString() }]);
     setInput('');
+    setError(undefined);
     try {
-      await convRef.current?.send(text, contextData);
+      if (useConnector) {
+        // Der Connector-Aufruf ist zustandslos: Berichtskontext deshalb jedes Mal mitschicken
+        setThinking(true);
+        const reply = await askAgentViaConnector(agent!.connectorAgentName!, withContext(payload));
+        const texts = reply.responses.length ? reply.responses : reply.lastResponse ? [reply.lastResponse] : [];
+        setMessages((prev) => [
+          ...prev,
+          ...(texts.length ? texts : ['(Der Agent hat keine Antwort geliefert.)']).map((t) => ({
+            id: crypto.randomUUID(), from: 'bot' as const, text: t, timestamp: new Date().toISOString(),
+          })),
+        ]);
+      } else {
+        await convRef.current?.send(payload, contextData);
+      }
     } catch (e) {
       setError((e as Error).message);
+    } finally {
+      setThinking(false);
     }
   };
-
-  const withContext = (prompt: string) => (contextText ? `${prompt}\n\n${contextText}` : prompt);
 
   const sendToM365 = async (prompt: string) => {
     await showCopilot();
     await sendPromptToCopilot(withContext(prompt), { agentId: agent?.m365AgentId || undefined, autoSubmit: true });
   };
 
-  const directLine = !!agent?.tokenEndpoint;
   const m365 = !!agent?.m365AgentId && m365Available;
+  const chatEnabled = useConnector || directLine;
 
   return (
     <OverlayDrawer open={open} onOpenChange={(_, d) => !d.open && onClose()} position="end" size="medium" className="copilot-drawer">
@@ -97,11 +119,14 @@ export function CopilotPanel({ open, onClose, contextText, contextData, onInsert
         {agent && <Caption1>{agent.description}</Caption1>}
       </DrawerHeader>
       <DrawerBody className="copilot-body">
-        {!directLine && !m365 && (
+        {!chatEnabled && !m365 && (
           <MessageBar intent="info">
             <MessageBarBody>
-              Dieser Agent ist noch nicht verbunden. Trage in <code>src/config/appConfig.ts</code> den Token-Endpoint
-              des Copilot-Studio-Agents (Kanal „Web App“) oder die M365-Agent-ID ein.
+              {agent?.connectorAgentName
+                ? host.inPowerApps
+                  ? 'Der Copilot-Studio-Connector ist noch nicht als Datenquelle in der App hinzugefügt.'
+                  : 'Der Agent ist verbunden, sobald die App in Power Apps läuft (lokal: „pa app run“). Im Demo-Modus ist er nicht erreichbar.'
+                : 'Dieser Agent ist noch nicht verbunden. Bitte Agent-Name, Token-Endpoint oder M365-Agent-ID in src/config/appConfig.ts eintragen.'}
             </MessageBarBody>
           </MessageBar>
         )}
@@ -113,8 +138,8 @@ export function CopilotPanel({ open, onClose, contextText, contextData, onInsert
               key={qp.label}
               size="small"
               shape="circular"
-              disabled={!directLine && !m365}
-              onClick={() => (directLine ? send(withContext(qp.prompt)) : sendToM365(qp.prompt))}
+              disabled={!chatEnabled && !m365}
+              onClick={() => (useConnector ? send(qp.label, qp.prompt) : directLine ? send(qp.label, withContext(qp.prompt)) : sendToM365(qp.prompt))}
             >
               {qp.label}
             </Button>
@@ -126,10 +151,10 @@ export function CopilotPanel({ open, onClose, contextText, contextData, onInsert
           )}
         </div>
 
-        {directLine && (
+        {chatEnabled && (
           <>
             <div className="chat">
-              {status === 'connecting' && <Spinner size="small" label="Verbinde mit Agent…" />}
+              {directLine && status === 'connecting' && <Spinner size="small" label="Verbinde mit Agent…" />}
               {messages.map((m) => (
                 <div key={m.id} className={`bubble ${m.from}`}>
                   <div className="bubble-text">{m.text}</div>
@@ -143,6 +168,7 @@ export function CopilotPanel({ open, onClose, contextText, contextData, onInsert
                   )}
                 </div>
               ))}
+              {thinking && <Spinner size="tiny" label="Movi denkt nach…" labelPosition="after" />}
               <div ref={endRef} />
             </div>
             <div className="chat-input">
@@ -154,7 +180,7 @@ export function CopilotPanel({ open, onClose, contextText, contextData, onInsert
                 resize="none"
               />
               <DictationButton onText={(t) => setInput((p) => (p ? `${p} ${t}` : t))} />
-              <Button appearance="primary" icon={<SendRegular />} disabled={status !== 'ready'} onClick={() => send(input)} aria-label="Senden" />
+              <Button appearance="primary" icon={<SendRegular />} disabled={useConnector ? thinking : status !== 'ready'} onClick={() => send(input)} aria-label="Senden" />
             </div>
           </>
         )}

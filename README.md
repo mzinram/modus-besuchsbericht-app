@@ -13,7 +13,7 @@ Eine mobile Besuchsbericht-App für den Außendienst. Sie ist als **Power Apps C
 | **Besuchsbericht** | Fragebögen werden dynamisch gerendert (Text, Langtext, Zahl, Ja/Nein, Auswahl, Mehrfachauswahl, Sterne, Datum). Pflichtfelder werden geprüft. Check-in per GPS. Der Bericht wird alle 1,5 s automatisch gespeichert. |
 | **Sprache** | Diktieren per Mikrofon (de-DE, Web Speech API) in Notizen, Textfragen und den Copilot-Chat. Zwischenergebnisse werden live angezeigt. |
 | **Fotos** | Direkt mit der Kamera aufnehmen oder aus der Galerie wählen. Fotos werden auf dem Gerät komprimiert, bekommen Bildunterschrift und GPS-Position und werden als Notiz (annotation) am Bericht abgelegt. |
-| **Copilot** | Copilot Studio Agents per Direct Line direkt in der App (Chat, Schnell-Prompts mit Berichtskontext, Antwort „in Bericht übernehmen“). Alternativ Übergabe an die Microsoft 365 Copilot-Seitenleiste über das Power Apps SDK. |
+| **Copilot** | Copilot-Studio-Agent „Movi“ über den Copilot-Studio-Connector (Anmeldung des Benutzers, ohne eigene App-Registrierung), alternativ per Direct Line (Chat, Schnell-Prompts mit Berichtskontext, Antwort „in Bericht übernehmen“). Alternativ Übergabe an die Microsoft 365 Copilot-Seitenleiste über das Power Apps SDK. |
 | **Navigation** | Wie in Field Service: „Navigieren“ startet die Standard-Navigation des Geräts. Wahlweise Google Maps, Apple Karten, Waze oder Bing; die Wahl wird gemerkt. |
 | **Karte / Firmen in der Nähe** | Karte mit eigenem Standort und Umkreis (1–100 km). Kunden und Interessenten sind farbig markiert, mit Filter und Suche. Die Liste ist nach Entfernung sortiert. „Besuch starten“ legt einen Spontanbesuch an, „Route planen“ verbindet die nächsten Firmen der Reihe nach. |
 | **Offline** | Berichte liegen in IndexedDB auf dem Gerät. Ohne Netz wird „abgeschlossen“ vorgemerkt und automatisch synchronisiert, sobald wieder Netz da ist. |
@@ -88,7 +88,7 @@ Die Demo-Daten spiegeln die vier echten Fragebögen: Erstgespräch Neukunde, Jah
    ```
    Danach `src/data/dataverse/dataSourcesInfo.ts` auf die generierte Datei umstellen (Anleitung steht in der Datei) und in `appConfig.ts` `dataMode: 'dataverse'` setzen.
 5. **Lokal gegen Modus Master testen:** `npm run dev` und `pa app run`, dann die URL **Local Play** öffnen.
-6. **Copilot Studio Agent:** Einrichtung und Agent-Anweisungen stehen in [`docs/copilot-studio-agent.md`](docs/copilot-studio-agent.md). Die Endpunkte kommen in `.env.local` (Vorlage: `.env.example`).
+6. **Copilot Studio Agent „Movi“** (`cr8cf_movi._twjJ1l`) wird über den Copilot-Studio-Connector angebunden: `pa app add data-source --connector "shared_microsoftcopilotstudio" --connection-id <id>`. Details stehen in [`docs/copilot-studio-agent.md`](docs/copilot-studio-agent.md).
 7. **Content Security Policy** (Power Platform Admin Center → Modus Master → Einstellungen → Datenschutz + Sicherheit → Content Security Policy → App):
    - `img-src`: `https://tile.openstreetmap.org` (oder der Kachel-Server, z. B. Azure Maps)
    - `connect-src`: Host des Copilot-Studio-Token-Endpoints und `https://*.directline.botframework.com` bzw. der regionale Direct-Line-Host

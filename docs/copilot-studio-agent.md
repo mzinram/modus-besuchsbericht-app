@@ -1,8 +1,36 @@
-# Copilot Studio Agent „Vertriebsassistent“: Vorbereitung
+# Copilot Studio Agent „Movi“: Anbindung
 
-Dieses Dokument beschreibt, wie der Agent in Copilot Studio (Umgebung **Modus Master**) angelegt und mit der Besuchsbericht-App verbunden wird. Nur die Endpunkte fehlen noch und werden nachgetragen.
+## 0. Stand und gewählter Weg
 
-## 1. Zwei Wege der Anbindung: Entscheidung nötig
+- **Agent:** Movi, Schema-Name `cr8cf_movi._twjJ1l`, in der Umgebung MODUS Master (`66b5f2af-c71f-e8df-a92c-7efc82da8e46`), Mandant `a5de6c8e-a0cc-437c-84c8-df39d877a94b`
+- **Weg:** **Copilot-Studio-Connector der Code App** (Aktion *Execute Agent and wait* / `ExecuteCopilotAsyncV2`)
+  - Der Agent läuft mit der Anmeldung des Benutzers über die Power-Apps-Verbindung.
+  - Es ist **keine eigene Entra-App-Registrierung** nötig. Der Wert `COPILOTSTUDIOAGENT__AGENTAPPID` aus der Verbindungsvorlage wird daher nicht gebraucht.
+  - Es sind **keine CSP-Freigaben** und keine Secrets im Browser nötig.
+- **Umsetzung:** `src/lib/copilotConnector.ts`, Konfiguration in `appConfig.copilotAgents` (`connectorAgentName`)
+
+### Einrichtung (einmalig, gemeinsam nach `pa app init`)
+
+```bash
+pa connection list
+# Verbindung mit API-ID /providers/Microsoft.PowerApps/apis/shared_microsoftcopilotstudio suchen.
+# Falls keine vorhanden: pa connection create (Connector shared_microsoftcopilotstudio)
+pa app add data-source --connector "shared_microsoftcopilotstudio" --connection-id <connectionId>
+```
+
+Danach prüfen, ob der Name der Datenquelle in `.power/schemas/appschemas/dataSourcesInfo.ts` zu `appConfig.dataverse.copilotStudio.dataSource` (`microsoftcopilotstudio`) passt, und ob die Parameter des generierten `ExecuteCopilotAsyncV2` (`message`, `notificationUrl`, `agentName`) zum Adapter passen.
+
+**Voraussetzungen im Agent:** Movi muss **veröffentlicht** sein, und die Benutzer müssen den Agent verwenden dürfen (geteilt oder Mitglied der berechtigten Gruppe).
+
+**Hinweis:** Ein Connector-Aufruf ist zustandslos. Die App schickt den Berichtskontext deshalb bei jeder Nachricht mit, inklusive der KI-Anweisung des Fragebogens.
+
+### Alternativen (bleiben in der App verfügbar)
+- **Microsoft 365 Copilot-Seitenleiste:** `VITE_AGENT_MOVI_M365_ID` in `.env.local`
+- **Direct Line:** `VITE_AGENT_MOVI_TOKEN_ENDPOINT`, nur für Agents ohne gesicherten Zugriff (siehe unten)
+
+---
+
+## 1. Weitere Anbindungswege (Referenz)
 
 Die App unterstützt beide Wege. Pro Agent kann einer oder beide konfiguriert werden.
 
@@ -15,7 +43,7 @@ Die App unterstützt beide Wege. Pro Agent kann einer oder beide konfiguriert we
 
 **Empfehlung:** Für den Vertriebsassistenten mit Kundendaten **Weg A** nehmen und Weg B erst mit einem Token-Dienst ergänzen.
 
-## 2. Agent anlegen (Copilot Studio → Modus Master)
+## 2. Agent einrichten (Copilot Studio → Modus Master), falls Movi angepasst werden soll
 
 1. Copilot Studio öffnen und rechts oben die Umgebung **Modus Master** wählen.
 2. **Erstellen** → **Neuer Agent**
