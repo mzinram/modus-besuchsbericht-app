@@ -73,7 +73,7 @@ Die Demo-Daten spiegeln die vier echten Fragebögen: Erstgespräch Neukunde, Jah
    ```
 2. **Code App für Modus Master initialisieren** (veröffentlicht noch nichts)
    ```bash
-   pa app init --display-name "Besuchsbericht" --environment-id <Modus-Master-Environment-ID>
+   pa app init --display-name "Besuchsbericht" --environment-id 66b5f2af-c71f-e8df-a92c-7efc82da8e46
    ```
 3. **Tabellen-Mapping:** ist fertig und gegen die Metadaten von Modus Master abgeglichen (siehe oben).
 4. **Datenquellen hinzufügen**

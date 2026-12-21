@@ -3,7 +3,7 @@
  *
  * Zielumgebung: Modus Master (Dataverse).
  * Alles, was umgebungs- oder kundenspezifisch ist, steht hier – nicht im Code verstreut.
- * Werte mit "TODO" werden beim gemeinsamen Setup gegen Modus Master abgeglichen.
+ * Tabellen- und Spaltennamen sind gegen die Metadaten von Modus Master abgeglichen.
  */
 
 export type DataMode = 'demo' | 'dataverse';
@@ -34,8 +34,8 @@ export const appConfig = {
   appName: 'Besuchsbericht',
   targetEnvironment: {
     displayName: 'Modus Master',
-    /** TODO: Environment-ID von Modus Master (make.powerapps.com → Einstellungen → Sitzungsdetails) */
-    environmentId: '',
+    url: 'https://moduspresales.crm4.dynamics.com',
+    environmentId: '66b5f2af-c71f-e8df-a92c-7efc82da8e46',
   },
 
   /**
