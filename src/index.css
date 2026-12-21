@@ -693,3 +693,46 @@ input[type="range"] { width: 100%; accent-color: var(--navy); }
   .date-pill { margin-bottom: 12px; font-size: 12px; height: 28px; }
   .stat span { display: block; line-height: 1.25; }
 }
+
+/* ---------- Schritt Aktivitäten ---------- */
+.create-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.create-tile { display: flex; align-items: center; gap: 12px; text-align: left; padding: 14px; border: 1px solid var(--line, #e3e7ee); border-radius: 14px; background: #fff; cursor: pointer; font: inherit; color: inherit; transition: border-color .15s, box-shadow .15s, transform .15s; }
+.create-tile:hover:not(:disabled) { border-color: var(--navy-500); box-shadow: 0 4px 14px rgba(0,48,93,.12); transform: translateY(-1px); }
+.create-tile:disabled { opacity: .5; cursor: not-allowed; }
+.create-icon, .act-icon { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; font-size: 22px; background: #e8eef6; color: var(--navy); }
+.tone-orange .create-icon, .act-icon.tone-orange { background: var(--orange-soft); color: #b5660f; }
+.tone-magenta .create-icon, .act-icon.tone-magenta { background: var(--magenta-soft); color: var(--magenta); }
+.create-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.create-text small { color: #6b7686; font-size: 12.5px; }
+.create-plus { font-size: 18px; color: #9aa4b2; }
+.created-list { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; }
+.created-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; background: #f3f8f4; }
+.created-row .info, .act-head .info { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.created-row small, .act-head small { color: #6b7686; font-size: 12.5px; }
+.act-list { display: flex; flex-direction: column; margin: 12px 0; border: 1px solid var(--line, #e3e7ee); border-radius: 14px; overflow: hidden; }
+.act-list:empty { display: none; }
+.act-row + .act-row { border-top: 1px solid var(--line, #e3e7ee); }
+.act-head { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 14px; border: 0; background: #fff; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.act-head:hover { background: #f6f8fb; }
+.act-head strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.act-state { font-size: 20px; color: #9aa4b2; display: grid; }
+.act-row.erledigt .act-state { color: #2e8b57; }
+.act-row.abgebrochen .act-state { color: #c0392b; }
+.act-row.erledigt .act-head strong, .act-row.abgebrochen .act-head strong { color: #4b5563; }
+.act-chevron { color: #9aa4b2; transition: transform .15s; }
+.act-row.open .act-chevron { transform: rotate(180deg); }
+.act-body { padding: 0 14px 12px 66px; background: #fff; }
+.act-body p { margin: 0 0 6px; white-space: pre-wrap; }
+.act-body small { color: #6b7686; }
+.create-form { display: flex; flex-direction: column; gap: 4px; }
+.form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+.create-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.owner-chip { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--line, #e3e7ee); border-radius: 10px; }
+.owner-chip span { flex: 1; }
+.owner-results { display: flex; flex-direction: column; margin-top: 6px; border: 1px solid var(--line, #e3e7ee); border-radius: 10px; overflow: hidden; max-height: 240px; overflow-y: auto; }
+.owner-results button { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border: 0; background: #fff; text-align: left; font: inherit; cursor: pointer; }
+.owner-results button + button { border-top: 1px solid var(--line, #e3e7ee); }
+.owner-results button:hover { background: #f6f8fb; }
+.owner-results span { display: flex; flex-direction: column; }
+.owner-results small { color: #6b7686; }
+@media (max-width: 640px) { .create-grid { grid-template-columns: 1fr 1fr; } .create-text small, .create-plus { display: none; } .act-body { padding-left: 14px; } }

@@ -110,6 +110,8 @@ export interface VisitReport {
   checkIn?: { at: string; latitude: number; longitude: number; accuracy?: number; distanceM?: number };
   /** Check-out: Ende des Besuchs */
   checkOut?: { at: string };
+  /** Im Besuch angelegte CRM-Datensätze (Aufgaben, Verkaufschancen, Leads, Kontakte …) */
+  createdItems?: CreatedCrmItem[];
   updatedAt: string;
 }
 
@@ -125,4 +127,61 @@ export interface GeoPosition {
   latitude: number;
   longitude: number;
   accuracy?: number;
+}
+
+/** Aktivität aus der Dynamics-Aktivitätentabelle (activitypointer) */
+export interface CrmActivity {
+  id: string;
+  /** activitytypecode, z. B. task, phonecall, appointment, email */
+  type: string;
+  typeLabel: string;
+  subject: string;
+  /** Fälligkeit/Beginn bzw. Erstellung */
+  date?: string;
+  owner?: string;
+  state: 'offen' | 'erledigt' | 'abgebrochen';
+  description?: string;
+}
+
+export interface CrmUser {
+  id: string;
+  name: string;
+  title?: string;
+  email?: string;
+}
+
+export type NewItemKind = 'task' | 'phonecall' | 'appointment' | 'opportunity' | 'lead' | 'contact';
+
+/** Eingaben für einen neuen CRM-Datensatz aus dem Besuch */
+export interface NewCrmItem {
+  kind: NewItemKind;
+  accountId: string;
+  accountName: string;
+  subject?: string;
+  description?: string;
+  /** Fälligkeit (Aufgabe, Telefonat) bzw. Beginn (Termin), ISO */
+  start?: string;
+  /** Ende (Termin), ISO */
+  end?: string;
+  location?: string;
+  /** Zuständig; leer = ich */
+  ownerId?: string;
+  ownerName?: string;
+  phone?: string;
+  email?: string;
+  firstName?: string;
+  lastName?: string;
+  jobTitle?: string;
+  estimatedValue?: number;
+  /** Voraussichtlicher Abschluss (YYYY-MM-DD) */
+  closeDate?: string;
+}
+
+export interface CreatedCrmItem {
+  kind: NewItemKind;
+  id: string;
+  title: string;
+  ownerName?: string;
+  date?: string;
+  createdAt: string;
 }

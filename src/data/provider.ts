@@ -1,4 +1,4 @@
-import type { Account, Contact, PlannedVisit, Questionnaire, RemoteReportSummary, VisitReport } from '../domain/types';
+import type { Account, Contact, CreatedCrmItem, CrmActivity, CrmUser, NewCrmItem, PlannedVisit, Questionnaire, RemoteReportSummary, VisitReport } from '../domain/types';
 
 export interface SubmitResult {
   remoteId: string;
@@ -31,6 +31,12 @@ export interface DataProvider {
   /** Überträgt einen Bericht inkl. Antworten und Fotos. Gibt die Remote-ID zurück. */
   /** Schreibt den Bericht samt Antworten und Fotos; liefert ID und neuen Änderungsstempel */
   submitReport(report: VisitReport): Promise<SubmitResult>;
+  /** Aktivitäten zu einer Firma (Bezug), neueste zuerst */
+  getActivities(accountId: string): Promise<CrmActivity[]>;
+  /** Aktive Benutzer suchen (für „Zuständig“) */
+  searchUsers(query: string): Promise<CrmUser[]>;
+  /** Legt Aufgabe, Telefonat, Termin, Verkaufschance, Lead oder Kontakt an */
+  createCrmItem(item: NewCrmItem): Promise<CreatedCrmItem>;
   /** Wert einer Umgebungsvariablen (Power Platform), z. B. den Azure-Maps-Schlüssel */
   getEnvironmentVariable(schemaName: string): Promise<string | undefined>;
 }

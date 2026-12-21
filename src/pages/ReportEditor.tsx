@@ -8,6 +8,8 @@ import { useApp } from '../AppState';
 import type { Account, AnswerValue, Contact, VisitMode, VisitReport } from '../domain/types';
 import { QuestionField } from '../components/QuestionField';
 import { CheckInBar } from '../components/CheckInBar';
+import { ActivitiesStep } from '../components/ActivitiesStep';
+import { itemKinds } from '../components/itemKinds';
 import { clock } from '../lib/checkIn';
 import { isAnswered } from '../domain/answers';
 import { PhotoCapture } from '../components/PhotoCapture';
@@ -23,6 +25,7 @@ const LIMIT = { subject: 100, location: 100, agreements: 2000, nextSteps: 2000 }
 const steps = [
   { title: 'Kunde & Anlass', hint: 'Wer, wann, worum' },
   { title: 'Gespräch begleiten', hint: 'Fragebogen & Notizen' },
+  { title: 'Aktivitäten', hint: 'Aufgaben, Chancen, Kontakte' },
   { title: 'Ergebnis festhalten', hint: 'Vereinbarungen & Senden' },
 ];
 const statusInfo: Record<VisitReport['status'], { label: string; tone: Tone }> = {
@@ -108,6 +111,7 @@ export function ReportEditor({ reportId, onBack, onNew }: Props) {
       report.notes ? `Gesprächsnotizen: ${report.notes}` : null,
       report.agreements ? `Vereinbarungen: ${report.agreements}` : null,
       report.nextSteps ? `Weitere Vorgehensweise: ${report.nextSteps}` : null,
+      ...(report.createdItems ?? []).map((c) => `Im CRM angelegt: ${itemKinds[c.kind].label} „${c.title}“${c.ownerName ? ` für ${c.ownerName}` : ''}`),
     ];
     return lines.filter(Boolean).join('\n');
   }, [report, account, questionnaire, questions]);
@@ -195,7 +199,7 @@ export function ReportEditor({ reportId, onBack, onNew }: Props) {
   };
   const status = statusInfo[report.status];
   const fill = (i: number) =>
-    i === 0 ? (step0Missing.length ? 50 : 100) : i === 1 ? (questions.length ? Math.round((answered / questions.length) * 100) : report.notes ? 100 : 0) : report.agreements || report.nextSteps ? 100 : 0;
+    i === 0 ? (step0Missing.length ? 50 : 100) : i === 1 ? (questions.length ? Math.round((answered / questions.length) * 100) : report.notes ? 100 : 0) : i === 2 ? (report.createdItems?.length ? 100 : 0) : report.agreements || report.nextSteps ? 100 : 0;
 
   return (
     <>
@@ -344,7 +348,9 @@ export function ReportEditor({ reportId, onBack, onNew }: Props) {
             </>
           )}
 
-          {step === 2 && (
+          {step === 2 && <ActivitiesStep report={report} account={account} onChange={update} />}
+
+          {step === 3 && (
             <>
               <section className="panel">
                 <div className="panel-title">
@@ -413,7 +419,8 @@ export function ReportEditor({ reportId, onBack, onNew }: Props) {
             <div>
               {step === 0 && 'Tipp: Ein Termin aus dem Kalender übernimmt Kunde und Thema automatisch.'}
               {step === 1 && 'Tipp: Antworten per Chip antippen – ein zweiter Tipp nimmt die Auswahl wieder zurück.'}
-              {step === 2 && 'Tipp: MOVI kann aus Ihren Notizen Vereinbarungen und nächste Schritte vorschlagen.'}
+              {step === 2 && 'Tipp: Aufgaben für den Innendienst über „Zuständig“ zuweisen – alles landet sofort beim Kunden im CRM.'}
+              {step === 3 && 'Tipp: MOVI kann aus Ihren Notizen Vereinbarungen und nächste Schritte vorschlagen.'}
             </div>
           </div>
           {!report.remoteId && !isEmptyDraft && (
@@ -427,7 +434,7 @@ export function ReportEditor({ reportId, onBack, onNew }: Props) {
         <span className="saved">{savedAt ? <><CloudCheckmarkRegular /> lokal gesichert {savedAt}</> : 'Wird automatisch gesichert'}</span>
         <span className="spacer" />
         {step > 0 && <Button variant="ghost" size="lg" onClick={() => setStep(step - 1)}>Zurück</Button>}
-        {step < 2 ? (
+        {step < 3 ? (
           <Button variant="primary" size="lg" icon={<ArrowRightRegular />} onClick={() => goStep(step + 1)}>Weiter</Button>
         ) : (
           <Button variant="accent" size="lg" icon={<SendRegular />} busy={busy} onClick={send}>

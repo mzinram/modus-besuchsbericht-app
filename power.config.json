@@ -72,6 +72,36 @@
           "entitySetName": "contacts",
           "logicalName": "contact",
           "isHidden": false
+        },
+        "aktivit_ten": {
+          "entitySetName": "activitypointers",
+          "logicalName": "activitypointer",
+          "isHidden": false
+        },
+        "aufgaben": {
+          "entitySetName": "tasks",
+          "logicalName": "task",
+          "isHidden": false
+        },
+        "telefonanrufe": {
+          "entitySetName": "phonecalls",
+          "logicalName": "phonecall",
+          "isHidden": false
+        },
+        "verkaufschancen": {
+          "entitySetName": "opportunities",
+          "logicalName": "opportunity",
+          "isHidden": false
+        },
+        "leads": {
+          "entitySetName": "leads",
+          "logicalName": "lead",
+          "isHidden": false
+        },
+        "benutzer": {
+          "entitySetName": "systemusers",
+          "logicalName": "systemuser",
+          "isHidden": false
         }
       },
       "environmentVariableName": ""

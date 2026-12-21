@@ -5,27 +5,39 @@
 
 // Models
 export * as AccountsModel from './models/AccountsModel';
+export * as ActivitypointersModel from './models/ActivitypointersModel';
 export * as AnnotationsModel from './models/AnnotationsModel';
 export * as AppointmentsModel from './models/AppointmentsModel';
 export * as CommonModels from './models/CommonModels';
 export * as ContactsModel from './models/ContactsModel';
 export * as EnvironmentvariabledefinitionsModel from './models/EnvironmentvariabledefinitionsModel';
 export * as EnvironmentvariablevaluesModel from './models/EnvironmentvariablevaluesModel';
+export * as LeadsModel from './models/LeadsModel';
 export * as M365_visitreportsModel from './models/M365_visitreportsModel';
 export * as MicrosoftCopilotStudioModel from './models/MicrosoftCopilotStudioModel';
 export * as Modus_besuchsantwortsModel from './models/Modus_besuchsantwortsModel';
 export * as Modus_fragebogenfragesModel from './models/Modus_fragebogenfragesModel';
 export * as Modus_fragebogensModel from './models/Modus_fragebogensModel';
+export * as OpportunitiesModel from './models/OpportunitiesModel';
+export * as PhonecallsModel from './models/PhonecallsModel';
+export * as SystemusersModel from './models/SystemusersModel';
+export * as TasksModel from './models/TasksModel';
 
 // Services
 export * from './services/AccountsService';
+export * from './services/ActivitypointersService';
 export * from './services/AnnotationsService';
 export * from './services/AppointmentsService';
 export * from './services/ContactsService';
 export * from './services/EnvironmentvariabledefinitionsService';
 export * from './services/EnvironmentvariablevaluesService';
+export * from './services/LeadsService';
 export * from './services/M365_visitreportsService';
 export * from './services/MicrosoftCopilotStudioService';
 export * from './services/Modus_besuchsantwortsService';
 export * from './services/Modus_fragebogenfragesService';
 export * from './services/Modus_fragebogensService';
+export * from './services/OpportunitiesService';
+export * from './services/PhonecallsService';
+export * from './services/SystemusersService';
+export * from './services/TasksService';

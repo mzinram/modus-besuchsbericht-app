@@ -4,6 +4,7 @@ import type { Account, AnswerValue, Contact, PlannedVisit, Question, Questionnai
 import { appConfig } from '../../config/appConfig';
 import { boundingBox } from '../../lib/geo';
 import { dataSourcesInfo } from './dataSourcesInfo';
+import { createCrmItem, getActivities, searchUsers } from './crmItems';
 
 type Row = Record<string, unknown>;
 
@@ -262,6 +263,10 @@ export const dataverseProvider: DataProvider = {
       updatedAt: new Date().toISOString(),
     };
   },
+
+  getActivities,
+  searchUsers,
+  createCrmItem,
 
   /** Aktueller Wert hat Vorrang vor dem Standardwert der Definition */
   async getEnvironmentVariable(schemaName) {

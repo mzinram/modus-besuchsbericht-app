@@ -4,8 +4,33 @@ import { distanceKm } from '../lib/geo';
 
 const delay = (ms = 250) => new Promise((r) => setTimeout(r, ms));
 
+const demoUsers = [
+  { id: 'u1', name: 'Anna Innendienst', title: 'Vertriebsinnendienst', email: 'anna@example.com' },
+  { id: 'u2', name: 'Ben Technik', title: 'Presales', email: 'ben@example.com' },
+  { id: 'u3', name: 'Clara Service', title: 'Kundenservice', email: 'clara@example.com' },
+];
+const daysAgo = (d: number) => new Date(Date.now() - d * 86400000).toISOString();
+
 export const demoProvider: DataProvider = {
   mode: 'demo',
+  async getActivities() {
+    await delay();
+    return [
+      { id: 'a1', type: 'task', typeLabel: 'Aufgabe', subject: 'Angebot Lizenzen nachfassen', date: daysAgo(-3), owner: 'Anna Innendienst', state: 'offen' as const, description: 'Nach Rückmeldung zum Angebot fragen.' },
+      { id: 'a2', type: 'appointment', typeLabel: 'Termin', subject: 'Jahresgespräch 2026', date: daysAgo(20), owner: 'Ich', state: 'erledigt' as const },
+      { id: 'a3', type: 'phonecall', typeLabel: 'Telefonanruf', subject: 'Rückruf Ansprechpartner IT', date: daysAgo(35), owner: 'Ben Technik', state: 'erledigt' as const },
+      { id: 'a4', type: 'email', typeLabel: 'E-Mail', subject: 'Unterlagen Customer Service', date: daysAgo(40), owner: 'Ich', state: 'erledigt' as const },
+    ];
+  },
+  async searchUsers(q) {
+    await delay(150);
+    return demoUsers.filter((u) => !q || u.name.toLowerCase().includes(q.toLowerCase()));
+  },
+  async createCrmItem(i) {
+    await delay(400);
+    const title = i.kind === 'contact' ? [i.firstName, i.lastName].filter(Boolean).join(' ') : (i.subject ?? i.kind);
+    return { kind: i.kind, id: crypto.randomUUID(), title, ownerName: i.ownerName, date: i.start ?? i.closeDate, createdAt: new Date().toISOString() };
+  },
   async getAccounts() {
     await delay();
     return demoAccounts;

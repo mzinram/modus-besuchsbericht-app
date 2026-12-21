@@ -12,6 +12,13 @@ export const dataSourcesInfo = {
     "dataSourceType": "Dataverse",
     "apis": {}
   },
+  "activitypointers": {
+    "tableId": "",
+    "version": "",
+    "primaryKey": "activityid",
+    "dataSourceType": "Dataverse",
+    "apis": {}
+  },
   "annotations": {
     "tableId": "",
     "version": "",
@@ -44,6 +51,13 @@ export const dataSourcesInfo = {
     "tableId": "",
     "version": "",
     "primaryKey": "environmentvariablevalueid",
+    "dataSourceType": "Dataverse",
+    "apis": {}
+  },
+  "leads": {
+    "tableId": "",
+    "version": "",
+    "primaryKey": "leadid",
     "dataSourceType": "Dataverse",
     "apis": {}
   },
@@ -334,6 +348,34 @@ export const dataSourcesInfo = {
     "tableId": "",
     "version": "",
     "primaryKey": "modus_fragebogenid",
+    "dataSourceType": "Dataverse",
+    "apis": {}
+  },
+  "opportunities": {
+    "tableId": "",
+    "version": "",
+    "primaryKey": "opportunityid",
+    "dataSourceType": "Dataverse",
+    "apis": {}
+  },
+  "phonecalls": {
+    "tableId": "",
+    "version": "",
+    "primaryKey": "activityid",
+    "dataSourceType": "Dataverse",
+    "apis": {}
+  },
+  "systemusers": {
+    "tableId": "",
+    "version": "",
+    "primaryKey": "systemuserid",
+    "dataSourceType": "Dataverse",
+    "apis": {}
+  },
+  "tasks": {
+    "tableId": "",
+    "version": "",
+    "primaryKey": "activityid",
     "dataSourceType": "Dataverse",
     "apis": {}
   }
