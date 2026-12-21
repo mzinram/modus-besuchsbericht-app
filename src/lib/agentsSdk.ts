@@ -33,6 +33,9 @@ function getMsal(s: SdkAgentSettings) {
         redirectUri: redirectUri(),
       },
       cache: { cacheLocation: 'localStorage' },
+      // Antwort per Polling aus dem Popup lesen: Der BroadcastChannel-Weg erreicht den
+      // eingebetteten (partitionierten) Frame im Power-Apps-Player nicht.
+      system: { enableLegacyPolling: true },
     });
     msal = { key, app, ready: app.initialize() };
   }
