@@ -103,6 +103,20 @@ function toSummary(r: Row): RemoteReportSummary {
   };
 }
 
+/** Check-in/-out aus einem Besuchsbericht; Position aus Breite/Länge (Text), sofern vorhanden */
+function checkInFromRow(r: Row): Pick<VisitReport, 'checkIn' | 'checkOut'> {
+  const v = cfg.visitReport;
+  const at = str(r[v.checkIn]);
+  if (!at) return {};
+  const lat = Number(String(r[v.latitude] ?? '').replace(',', '.'));
+  const lon = Number(String(r[v.longitude] ?? '').replace(',', '.'));
+  const out = str(r[v.checkOut]);
+  return {
+    checkIn: { at, latitude: Number.isFinite(lat) ? lat : 0, longitude: Number.isFinite(lon) ? lon : 0 },
+    ...(out ? { checkOut: { at: out } } : {}),
+  };
+}
+
 export const dataverseProvider: DataProvider = {
   mode: 'dataverse',
 
@@ -200,7 +214,7 @@ export const dataverseProvider: DataProvider = {
       client().retrieveRecordAsync<Row>(v.dataSource, remoteId, {
         select: [
           ...reportSelect(), v.notes, v.summary, v.nextSteps, v.agreements, v.reason, v.initialAppointment,
-          v.aiSummary, `_${v.appointmentNav}_value`,
+          v.aiSummary, `_${v.appointmentNav}_value`, v.checkIn, v.checkOut, v.latitude, v.longitude,
         ],
       }),
     );
@@ -238,6 +252,7 @@ export const dataverseProvider: DataProvider = {
       aiSummary: str(r[v.aiSummary]),
       nextSteps: str(r[v.nextSteps]),
       agreements: str(r[v.agreements]),
+      ...checkInFromRow(r),
       reason,
       initialAppointment: typeof r[v.initialAppointment] === 'boolean' ? (r[v.initialAppointment] as boolean) : undefined,
       answers,
@@ -336,6 +351,13 @@ export const dataverseProvider: DataProvider = {
       record[v.latitude] = report.checkIn.latitude.toFixed(6);
       record[v.longitude] = report.checkIn.longitude.toFixed(6);
     }
+    // Check-in/-out und Dauer immer schreiben, damit auch Zurücknahmen ankommen
+    record[v.checkIn] = report.checkIn?.at ?? null;
+    record[v.checkOut] = report.checkOut?.at ?? null;
+    record[v.visitMinutes] =
+      report.checkIn && report.checkOut
+        ? Math.max(0, Math.round((new Date(report.checkOut.at).getTime() - new Date(report.checkIn.at).getTime()) / 60000))
+        : null;
 
     let remoteId = report.remoteId;
     if (remoteId) {

@@ -112,6 +112,9 @@ export const appConfig = {
       contactEntitySet: 'contacts',
       latitude: 'm365_breite', // Text
       longitude: 'm365_lange', // Text
+      checkIn: 'modus_checkin', // Datum/Uhrzeit, Lösung „Besuchsbericht“
+      checkOut: 'modus_checkout', // Datum/Uhrzeit
+      visitMinutes: 'modus_besuchsdauer', // Ganzzahl, Minuten
     },
     /** Optionssatz m365_gesprachsgrund */
     visitReasons: [
