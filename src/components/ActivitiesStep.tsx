@@ -5,11 +5,17 @@ import { looksLikeHtml, sanitizeHtml } from '../lib/safeHtml';
 import {
   TaskListSquareLtrRegular, CallRegular, CalendarLtrRegular,
   MailRegular, NoteRegular, ArrowClockwiseRegular, CheckmarkCircleRegular, DismissCircleRegular, CircleRegular, ChevronDownRegular, PersonRegular,
-  AddRegular, FolderOpenRegular, ChevronRightRegular,
+  AddRegular, DatabaseRegular, FolderOpenRegular, ChevronRightRegular,
 } from '@fluentui/react-icons';
 import { useApp } from '../AppState';
 import type { Account, CreatedCrmItem, CrmActivity, CrmUser, EmailHeader, NewCrmItem, NewItemKind, VisitReport } from '../domain/types';
 import { Badge, Button, EmptyState, Field, Notice, Segmented, Sheet, Spinner, TextArea, TextInput, cx } from './ui';
+
+/** Neuanlage in zwei Gruppen: Aufgaben (Aktivitäten) und CRM-Datensätze */
+const createGroups: { id: string; title: string; hint: string; icon: ReactNode; kinds: NewItemKind[] }[] = [
+  { id: 'tasks', title: 'Aufgaben & Aktivitäten', hint: 'To-dos für Sie oder Kollegen, z. B. den Innendienst', icon: <TaskListSquareLtrRegular />, kinds: ['task', 'phonecall', 'appointment'] },
+  { id: 'records', title: 'Datensätze', hint: 'Neue Verkaufschance, Lead oder Ansprechpartner beim Kunden', icon: <DatabaseRegular />, kinds: ['opportunity', 'lead', 'contact'] },
+];
 
 const typeIcon = (type: string) =>
   type === 'task' ? <TaskListSquareLtrRegular /> : type === 'phonecall' ? <CallRegular /> : type === 'appointment' ? <CalendarLtrRegular /> : type === 'email' ? <MailRegular /> : <NoteRegular />;
@@ -84,15 +90,23 @@ export function ActivitiesStep({ report, account, onChange }: Props) {
         </div>
         {!online && <Notice tone="info">Im Offline-Modus können keine CRM-Datensätze angelegt werden.</Notice>}
         {!report.accountId && <Notice tone="warning">Bitte zuerst in Schritt 1 den Kunden wählen.</Notice>}
-        <div className="create-grid">
-          {(Object.keys(itemKinds) as NewItemKind[]).map((k) => (
-            <button key={k} type="button" className={cx('create-tile', `tone-${itemKinds[k].tone}`)} disabled={!online || !report.accountId} onClick={() => setCreating(k)}>
-              <span className="create-icon">{itemKinds[k].icon}</span>
-              <span className="create-text"><strong>{itemKinds[k].label}</strong><small>{itemKinds[k].hint}</small></span>
-              <AddRegular className="create-plus" />
-            </button>
-          ))}
-        </div>
+        {createGroups.map((g) => (
+          <div key={g.id} className={cx('create-group', `group-${g.id}`)}>
+            <div className="create-group-head">
+              <span className="create-group-icon">{g.icon}</span>
+              <div><strong>{g.title}</strong><small>{g.hint}</small></div>
+            </div>
+            <div className="create-grid">
+              {g.kinds.map((k) => (
+                <button key={k} type="button" className={cx('create-tile', `tone-${itemKinds[k].tone}`)} disabled={!online || !report.accountId} onClick={() => setCreating(k)}>
+                  <span className="create-icon">{itemKinds[k].icon}</span>
+                  <span className="create-text"><strong>{itemKinds[k].label}</strong><small>{itemKinds[k].hint}</small></span>
+                  <AddRegular className="create-plus" />
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
         {created.length > 0 && (
           <div className="created-list">
             <span className="eyebrow">In diesem Besuch angelegt</span>

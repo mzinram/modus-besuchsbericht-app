@@ -791,3 +791,17 @@ input[type="range"] { width: 100%; accent-color: var(--navy); }
 .sp-item > svg { color: #9aa4b2; flex: none; }
 .sp-item-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: #eef2f7; color: var(--navy); font-size: 20px; flex: none; }
 .sp-item-icon.folder { background: #fff4d6; color: #b58105; }
+
+/* Neuanlage in Gruppen */
+.create-group { border: 1px solid var(--border); border-left: 4px solid var(--navy); border-radius: 14px; padding: 14px; background: #f8fafc; }
+
+.create-group.group-records { border-left-color: var(--orange); background: #fffaf3; }
+.create-group-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.create-group-head div { display: flex; flex-direction: column; }
+.create-group-head strong { color: var(--navy); font-size: 15px; }
+.create-group-head small { color: var(--muted); font-size: 12.5px; }
+.create-group-icon { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: var(--navy); color: #fff; font-size: 17px; }
+.group-records .create-group-icon { background: var(--orange); }
+.create-group .create-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 900px) { .create-group .create-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .create-group { padding: 10px; } }

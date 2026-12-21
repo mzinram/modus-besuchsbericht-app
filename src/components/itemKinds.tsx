@@ -9,6 +9,6 @@ export const itemKinds: Record<NewItemKind, { label: string; hint: string; icon:
   appointment: { label: 'Termin', hint: 'Folgetermin vereinbaren', icon: <CalendarLtrRegular />, tone: 'navy' },
   opportunity: { label: 'Verkaufschance', hint: 'Konkretes Interesse', icon: <ArrowTrendingLinesRegular />, tone: 'orange' },
   lead: { label: 'Lead', hint: 'Neues Potenzial', icon: <PersonStarRegular />, tone: 'orange' },
-  contact: { label: 'Kontakt', hint: 'Neuen Ansprechpartner', icon: <PersonAddRegular />, tone: 'magenta' },
+  contact: { label: 'Kontakt', hint: 'Neuen Ansprechpartner', icon: <PersonAddRegular />, tone: 'orange' },
 };
 
