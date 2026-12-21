@@ -106,7 +106,10 @@ export interface VisitReport {
   photos: Photo[];
   status: ReportStatus;
   syncError?: string;
-  checkIn?: { at: string; latitude: number; longitude: number };
+  /** Check-in beim Kunden: Zeit, GPS-Position und Entfernung zur Firmenadresse (Meter) */
+  checkIn?: { at: string; latitude: number; longitude: number; accuracy?: number; distanceM?: number };
+  /** Check-out: Ende des Besuchs */
+  checkOut?: { at: string };
   updatedAt: string;
 }
 

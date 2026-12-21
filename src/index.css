@@ -232,20 +232,51 @@ svg { flex-shrink: 0; }
 .topbar-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
 .topbar .avatar { border-radius: 50%; box-shadow: 0 0 0 2px rgba(255,255,255,.3); }
 .scroll { flex: 1; overflow: auto; overscroll-behavior: contain; }
-.container { max-width: 1320px; margin: 0 auto; padding: 28px 28px 120px; display: flex; flex-direction: column; gap: 24px; }
+.container { max-width: 1760px; margin: 0 auto; padding: 28px var(--gutter) 120px; display: flex; flex-direction: column; gap: 24px; }
 
-.fabs { position: fixed; right: 24px; bottom: calc(24px + var(--safe-b)); z-index: 800; display: flex; flex-direction: column; align-items: flex-end; gap: 12px; }
+/* Rand links/rechts; rechts liegen die runden Schnellzugriffe in diesem Rand und verdecken nichts */
+:root { --gutter: 96px; }
+.fabs { position: fixed; right: 20px; bottom: calc(24px + var(--safe-b)); z-index: 800; display: flex; flex-direction: column; align-items: flex-end; gap: 12px; }
 .fab {
   display: inline-flex; align-items: center; gap: 10px; height: 56px; padding: 0 22px 0 18px; border-radius: 999px; border: 0;
   font-weight: 700; font-size: 15px; color: #fff; cursor: pointer; transition: transform .15s, box-shadow .15s;
 }
 .fab svg { font-size: 24px; }
 .fab:hover { transform: translateY(-2px); }
+/* Desktop: runde Buttons, Beschriftung als Hinweis beim Darüberfahren */
+@media (min-width: 641px) {
+  .fab { position: relative; width: 56px; padding: 0; justify-content: center; }
+  .fab span {
+    position: absolute; right: 66px; top: 50%; transform: translateY(-50%); white-space: nowrap; pointer-events: none;
+    padding: 7px 12px; border-radius: 999px; background: var(--navy); color: #fff; font-size: 13px; box-shadow: var(--shadow);
+    opacity: 0; transition: opacity .15s;
+  }
+  .fab:hover span, .fab:focus-visible span { opacity: 1; }
+}
 .fab-map { background: linear-gradient(135deg, var(--navy-500), var(--navy)); box-shadow: 0 10px 26px rgba(0,48,93,.35); }
 .fab-copilot { background: linear-gradient(120deg, var(--magenta) 0%, #7b1a7e 55%, var(--navy) 100%); box-shadow: 0 10px 26px rgba(165,17,100,.35); }
 .app.editing .fabs { display: none; }
-/* Im Bericht: eigener Copilot-Button mit Kontext, über der Fußleiste */
-.app.editing .fabs.fabs-editor { display: flex; bottom: calc(96px + var(--safe-b)); }
+/* Im Bericht: MOVI-Button mit Berichtskontext in der Fußleiste */
+.btn-movi { color: #fff; border: 0; background: linear-gradient(120deg, var(--magenta) 0%, #7b1a7e 55%, var(--navy) 100%); box-shadow: 0 6px 16px rgba(165,17,100,.28); }
+.btn-movi:hover { filter: brightness(1.08); }
+
+/* Vor-Ort-Leiste (Check-in / Check-out) */
+.checkin-bar { display: flex; align-items: center; gap: 14px; padding: 14px 18px; border-radius: var(--r-lg); background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-sm); }
+.checkin-bar.running { border-color: #9fd3b8; background: linear-gradient(90deg, var(--green-soft), var(--surface) 70%); }
+.checkin-bar.done { background: var(--sky); border-color: var(--sky-300); }
+.checkin-icon { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--sky); color: var(--navy); font-size: 22px; }
+.checkin-bar.running .checkin-icon { background: var(--green); color: #fff; }
+.checkin-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.checkin-info strong { color: var(--navy); font-size: 15px; }
+.checkin-info > span { font-size: 13px; color: var(--muted); }
+.checkin-meta { display: flex; gap: 8px; flex-wrap: wrap; }
+.checkin-actions { display: flex; gap: 8px; align-items: center; flex: none; }
+@media (max-width: 640px) {
+  .checkin-bar { flex-wrap: wrap; padding: 12px 14px; }
+  .checkin-actions { width: 100%; justify-content: flex-end; }
+  .btn-movi > span { display: none; }
+  .btn-movi { width: 44px; padding: 0; justify-content: center; }
+}
 
 .overlay { position: fixed; inset: 0; z-index: 1100; background: rgba(2,15,39,.5); backdrop-filter: blur(3px); display: flex; padding: 24px; animation: fade .2s; }
 .overlay-panel { position: relative; flex: 1; background: var(--bg); border-radius: var(--r-xl); box-shadow: var(--shadow-lg); padding: 24px; overflow: auto; animation: rise .25s cubic-bezier(.2,.8,.2,1); }
@@ -487,7 +518,7 @@ svg { flex-shrink: 0; }
 .tip svg { font-size: 22px; color: var(--orange); }
 
 .editor-footer {
-  position: sticky; bottom: 0; z-index: 30; margin: 0 -28px -120px; padding: 14px 28px calc(14px + var(--safe-b));
+  position: sticky; bottom: 0; z-index: 30; margin: 0 calc(-1 * var(--gutter)) -120px; padding: 14px var(--gutter) calc(14px + var(--safe-b));
   background: rgba(255,255,255,.9); backdrop-filter: saturate(1.6) blur(12px); border-top: 1px solid var(--border);
   display: flex; align-items: center; gap: 10px;
 }

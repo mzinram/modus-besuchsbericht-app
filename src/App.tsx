@@ -82,7 +82,7 @@ export default function App() {
           <div className="overlay-panel">
             <Button className="overlay-close" variant="secondary" pill icon={<DismissRegular />} onClick={() => setMapOpen(false)} aria-label="Karte schließen" />
             <ErrorBoundary title="Die Karte konnte nicht angezeigt werden">
-              <MapPage onStart={(a) => startVisit('spontaneous', a, `Spontanbesuch ${a.name}`)} onOpenReport={openReport} />
+              <MapPage onStart={(a, checkIn) => startVisit('spontaneous', a, `Spontanbesuch ${a.name}`, { checkIn })} onOpenReport={openReport} />
             </ErrorBoundary>
           </div>
         </div>

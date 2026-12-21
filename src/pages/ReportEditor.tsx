@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowLeftRegular, BotSparkleRegular, LocationCheckmarkRegular, DeleteRegular, ClipboardTaskListLtrRegular,
+  ArrowLeftRegular, BotSparkleRegular, DeleteRegular, ClipboardTaskListLtrRegular,
   PersonWalkingRegular, SearchRegular, CallRegular, EditRegular, InfoRegular, CheckmarkRegular, ArrowRightRegular,
   SendRegular, SaveRegular, LightbulbFilamentRegular, SparkleRegular, CloudCheckmarkRegular, ChevronRightRegular,
 } from '@fluentui/react-icons';
 import { useApp } from '../AppState';
 import type { Account, AnswerValue, Contact, VisitMode, VisitReport } from '../domain/types';
 import { QuestionField } from '../components/QuestionField';
+import { CheckInBar } from '../components/CheckInBar';
+import { clock } from '../lib/checkIn';
 import { isAnswered } from '../domain/answers';
 import { PhotoCapture } from '../components/PhotoCapture';
 import { DictationButton } from '../components/DictationButton';
@@ -37,7 +39,7 @@ interface Props {
 }
 
 export function ReportEditor({ reportId, onBack, onNew }: Props) {
-  const { reports, questionnaires, accounts, accountById, saveReport, syncReport, deleteReport, locate, online, provider, position } = useApp();
+  const { reports, questionnaires, accounts, accountById, saveReport, syncReport, deleteReport, online, provider, position } = useApp();
   const initial = reports.find((r) => r.id === reportId);
   const [report, setReport] = useState<VisitReport | undefined>(initial);
   const [step, setStep] = useState(initial?.accountId ? 1 : 0);
@@ -155,11 +157,6 @@ export function ReportEditor({ reportId, onBack, onNew }: Props) {
     );
   };
 
-  const checkIn = async () => {
-    const p = await locate();
-    if (p) update({ checkIn: { at: new Date().toISOString(), latitude: p.latitude, longitude: p.longitude } });
-  };
-
   const saveDraft = async () => {
     await saveReport(report);
     dirty.current = false;
@@ -233,6 +230,7 @@ export function ReportEditor({ reportId, onBack, onNew }: Props) {
 
       <div className="editor-grid">
         <div className="editor-main">
+          {(report.accountId || report.checkIn) && <CheckInBar report={report} account={account} onChange={update} />}
           {step === 0 && (
             <>
               <section className="panel">
@@ -248,9 +246,6 @@ export function ReportEditor({ reportId, onBack, onNew }: Props) {
                     <div className="actions">
                       <NavigateButton account={account} variant="secondary" />
                       {account.phone && <LinkButton href={`tel:${account.phone}`} icon={<CallRegular />} aria-label="Anrufen" />}
-                      <Button icon={<LocationCheckmarkRegular />} onClick={checkIn}>
-                        {report.checkIn ? `Eingecheckt ${new Date(report.checkIn.at).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}` : 'Check-in'}
-                      </Button>
                       {!report.remoteId && <Button variant="ghost" icon={<EditRegular />} onClick={() => setChangingCustomer(true)} aria-label="Kunde ändern" />}
                     </div>
                   </div>
@@ -405,7 +400,7 @@ export function ReportEditor({ reportId, onBack, onNew }: Props) {
               <div className="aside-row"><span>Gesprächsgrund</span><span>{reasons.find((r) => r.value === report.reason)?.label ?? '–'}</span></div>
               <div className="aside-row"><span>Fragebogen</span><span>{questionnaire ? `${answered}/${questions.length}` : 'ohne'}</span></div>
               <div className="aside-row"><span>Fotos</span><span>{report.photos.length}</span></div>
-              <div className="aside-row"><span>Check-in</span><span>{report.checkIn ? new Date(report.checkIn.at).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) : '–'}</span></div>
+              <div className="aside-row"><span>Vor Ort</span><span>{report.checkIn ? `${clock(report.checkIn.at)}${report.checkOut ? `–${clock(report.checkOut.at)}` : ''}` : '–'}</span></div>
             </div>
           </div>
           <button type="button" className="copilot-cta" onClick={() => setCopilotOpen(true)}>
@@ -430,6 +425,9 @@ export function ReportEditor({ reportId, onBack, onNew }: Props) {
       <div className="editor-footer">
         <Button variant="secondary" className="btn-hide-label-sm" icon={<SaveRegular />} onClick={saveDraft} aria-label="Entwurf speichern">Entwurf speichern</Button>
         <span className="saved">{savedAt ? <><CloudCheckmarkRegular /> lokal gesichert {savedAt}</> : 'Wird automatisch gesichert'}</span>
+        <button type="button" className="btn btn-md btn-movi" onClick={() => setCopilotOpen(true)} aria-label="MOVI zu diesem Besuch fragen">
+          <BotSparkleRegular /><span>MOVI</span>
+        </button>
         <span className="spacer" />
         {step > 0 && <Button variant="ghost" size="lg" onClick={() => setStep(step - 1)}>Zurück</Button>}
         {step < 2 ? (
@@ -439,13 +437,6 @@ export function ReportEditor({ reportId, onBack, onNew }: Props) {
             {online ? (report.remoteId ? 'Änderungen senden' : 'Bericht senden') : 'Für später speichern'}
           </Button>
         )}
-      </div>
-
-      <div className="fabs fabs-editor">
-        <button type="button" className="fab fab-copilot" onClick={() => setCopilotOpen(true)} aria-label="MOVI zu diesem Besuch fragen">
-          <BotSparkleRegular />
-          <span>MOVI</span>
-        </button>
       </div>
 
       <CopilotPanel

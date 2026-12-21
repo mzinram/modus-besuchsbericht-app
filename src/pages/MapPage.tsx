@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   LocationRegular, SearchRegular, PersonWalkingRegular, CallRegular, DirectionsRegular, DismissRegular, DocumentEditRegular,
-  ArrowUpRegular, ArrowDownRegular, AddRegular, CheckmarkRegular, VehicleCarRegular,
+  ArrowUpRegular, ArrowDownRegular, LocationCheckmarkRegular, AddRegular, CheckmarkRegular, VehicleCarRegular,
 } from '@fluentui/react-icons';
 import { useApp } from '../AppState';
 import { AccountMap } from '../components/AccountMap';
@@ -13,7 +13,7 @@ import { drive, driveTime, formatKm, tourNavigationUrl, type DriveRoute, type St
 import type { Account } from '../domain/types';
 
 interface Props {
-  onStart: (a: Account) => void;
+  onStart: (a: Account, checkIn?: boolean) => void;
   onOpenReport: (id: string) => void;
 }
 
@@ -312,7 +312,10 @@ export function MapPage({ onStart, onOpenReport }: Props) {
               {draft ? (
                 <Button variant="accent" icon={<DocumentEditRegular />} onClick={() => onOpenReport(draft.id)}>Entwurf öffnen</Button>
               ) : (
-                <Button variant="accent" icon={<PersonWalkingRegular />} onClick={() => onStart(selected)}>Spontanbesuch</Button>
+                <>
+                  <Button variant="accent" icon={<LocationCheckmarkRegular />} onClick={() => onStart(selected, true)}>Einchecken</Button>
+                  <Button variant="secondary" icon={<PersonWalkingRegular />} onClick={() => onStart(selected)} aria-label="Spontanbesuch ohne Check-in" />
+                </>
               )}
               {selected.phone && <LinkButton href={`tel:${selected.phone}`} icon={<CallRegular />} aria-label="Anrufen" />}
             </div>

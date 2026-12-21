@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import {
+import { LocationCheckmarkRegular,
   ClipboardTaskListLtrRegular, PersonWalkingRegular, ArrowRightRegular, SearchRegular, ArrowClockwiseRegular,
   CalendarLtrRegular, PersonRegular, LocationRegular, ChevronRightRegular, DocumentEditRegular, CallRegular,
   DocumentAddRegular, MapRegular, CloudArrowUpRegular, ErrorCircleRegular, BuildingRegular,
@@ -105,10 +105,10 @@ export function HomePage({ onOpenReport, onStart, onMap }: Props) {
     [accounts, position],
   );
 
-  const startFromAppointment = (account: Account, subject: string, appointmentId: string) => {
+  const startFromAppointment = (account: Account, subject: string, appointmentId: string, checkIn = false) => {
     const existing = reports.find((r) => r.appointmentId === appointmentId && r.status !== 'synchronisiert');
     if (existing) onOpenReport(existing.id);
-    else onStart('questionnaire', account, subject, { appointmentId });
+    else onStart('questionnaire', account, subject, { appointmentId, checkIn });
   };
 
   const progress = (r: VisitReport) => {
@@ -274,6 +274,7 @@ export function HomePage({ onOpenReport, onStart, onMap }: Props) {
                     </span>
                     <span className="appt-actions">
                       <NavigateButton account={v.account} compact />
+                      {isToday && <Button size="sm" variant="accent" icon={<LocationCheckmarkRegular />} aria-label="Einchecken und Bericht beginnen" title="Einchecken" onClick={() => startFromAppointment(v.account, v.subject, v.id, true)} />}
                       <Button size="sm" variant="primary" icon={<DocumentAddRegular />} aria-label="Bericht beginnen" onClick={() => startFromAppointment(v.account, v.subject, v.id)} />
                     </span>
                   </div>
@@ -297,7 +298,7 @@ export function HomePage({ onOpenReport, onStart, onMap }: Props) {
                   <span className="appt-actions">
                     {a.phone && <LinkButton href={`tel:${a.phone}`} variant="ghost" icon={<CallRegular />} aria-label="Anrufen" className="btn-sm" />}
                     <NavigateButton account={a} compact />
-                    <Button size="sm" variant="accent" icon={<PersonWalkingRegular />} aria-label="Spontanbesuch" onClick={() => onStart('spontaneous', a, `Spontanbesuch ${a.name}`)} />
+                    <Button size="sm" variant="accent" icon={<LocationCheckmarkRegular />} aria-label="Einchecken und Spontanbesuch beginnen" title="Einchecken" onClick={() => onStart('spontaneous', a, `Spontanbesuch ${a.name}`, { checkIn: true })} />
                   </span>
                 </div>
               ))}

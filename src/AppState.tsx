@@ -5,6 +5,7 @@ import type { DataProvider } from './data/provider';
 import { detectHost, selectProvider, type HostInfo } from './data';
 import { reportStore } from './data/reportStore';
 import { getCurrentPosition } from './lib/geo';
+import { makeCheckIn } from './lib/checkIn';
 import { buildTimeMapKey } from './lib/mapTiles';
 import { appConfig } from './config/appConfig';
 
@@ -16,6 +17,8 @@ export interface NewReportOptions {
   questionnaireName?: string;
   /** Besuchsart; ohne Angabe: Spontanbesuch bei Gesprächsgrund 4, sonst mit Fragebogen */
   mode?: VisitMode;
+  /** Direkt beim Kunden einchecken (Standort und Uhrzeit) */
+  checkIn?: boolean;
 }
 
 interface AppState {
@@ -180,9 +183,13 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         status: 'entwurf',
         updatedAt: new Date().toISOString(),
       };
+      if (opts?.checkIn) {
+        const p = await locate();
+        if (p) r.checkIn = makeCheckIn(p, account);
+      }
       return saveReport(r);
     },
-    [questionnaires, saveReport],
+    [questionnaires, saveReport, locate],
   );
 
   const openRemoteReport = useCallback(
