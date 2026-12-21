@@ -37,6 +37,8 @@ export interface DataProvider {
   searchUsers(query: string): Promise<CrmUser[]>;
   /** Legt Aufgabe, Telefonat, Termin, Verkaufschance, Lead oder Kontakt an */
   createCrmItem(item: NewCrmItem): Promise<CreatedCrmItem>;
+  /** SharePoint-Ablage der Firma (wie das iFrame im CRM-Formular) */
+  getSharePointUrl(accountId: string): Promise<string>;
   /** Wert einer Umgebungsvariablen (Power Platform), z. B. den Azure-Maps-Schlüssel */
   getEnvironmentVariable(schemaName: string): Promise<string | undefined>;
 }

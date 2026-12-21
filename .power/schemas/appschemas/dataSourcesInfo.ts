@@ -33,6 +33,13 @@ export const dataSourcesInfo = {
     "dataSourceType": "Dataverse",
     "apis": {}
   },
+  "bsw_configurations": {
+    "tableId": "",
+    "version": "",
+    "primaryKey": "bsw_configurationid",
+    "dataSourceType": "Dataverse",
+    "apis": {}
+  },
   "contacts": {
     "tableId": "",
     "version": "",

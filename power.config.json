@@ -102,6 +102,11 @@
           "entitySetName": "systemusers",
           "logicalName": "systemuser",
           "isHidden": false
+        },
+        "konfiguration": {
+          "entitySetName": "bsw_configurations",
+          "logicalName": "bsw_configuration",
+          "isHidden": false
         }
       },
       "environmentVariableName": ""

@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { itemKinds } from './itemKinds';
+import { SharePointOverlay } from './SharePointOverlay';
+import { looksLikeHtml, sanitizeHtml } from '../lib/safeHtml';
 import {
   TaskListSquareLtrRegular, CallRegular, CalendarLtrRegular,
   MailRegular, NoteRegular, ArrowClockwiseRegular, CheckmarkCircleRegular, DismissCircleRegular, CircleRegular, ChevronDownRegular, PersonRegular,
-  AddRegular,
+  AddRegular, FolderOpenRegular, ChevronRightRegular,
 } from '@fluentui/react-icons';
 import { useApp } from '../AppState';
 import type { Account, CreatedCrmItem, CrmActivity, CrmUser, NewCrmItem, NewItemKind, VisitReport } from '../domain/types';
@@ -29,6 +31,7 @@ type Filter = 'alle' | 'offen' | 'erledigt';
 export function ActivitiesStep({ report, account, onChange }: Props) {
   const { provider, online } = useApp();
   const [creating, setCreating] = useState<NewItemKind>();
+  const [showDocs, setShowDocs] = useState(false);
   const [loaded, setLoaded] = useState<{ key: string; items?: CrmActivity[]; error?: string }>();
   const [filter, setFilter] = useState<Filter>('alle');
   const [openId, setOpenId] = useState<string>();
@@ -65,6 +68,15 @@ export function ActivitiesStep({ report, account, onChange }: Props) {
 
   return (
     <>
+      <button type="button" className="sp-entry" onClick={() => setShowDocs(true)} disabled={!online || !report.accountId}>
+        <span className="sp-icon"><FolderOpenRegular /></span>
+        <span className="info">
+          <strong>Dokumente in SharePoint</strong>
+          <small>{online ? `Ordner und Dateien von ${report.accountName || 'diesem Kunden'} ansehen` : 'Nur online verfügbar'}</small>
+        </span>
+        <ChevronRightRegular />
+      </button>
+
       <section className="panel">
         <div className="panel-title">
           <span className="panel-tag">01</span>
@@ -137,7 +149,9 @@ export function ActivitiesStep({ report, account, onChange }: Props) {
                 </button>
                 {open && (
                   <div className="act-body">
-                    <p>{a.description?.trim() || 'Keine Beschreibung hinterlegt.'}</p>
+                    {a.description?.trim() ? (
+                      looksLikeHtml(a.description) ? <div className="act-html" dangerouslySetInnerHTML={{ __html: sanitizeHtml(a.description) }} /> : <p>{a.description.trim()}</p>
+                    ) : <p className="muted">Keine Beschreibung hinterlegt.</p>}
                     <small>Status: {a.state === 'offen' ? 'Offen' : a.state === 'erledigt' ? 'Erledigt' : 'Abgebrochen'}{a.date ? ` · ${fmtDate(a.date, true)}` : ''}</small>
                   </div>
                 )}
@@ -147,6 +161,8 @@ export function ActivitiesStep({ report, account, onChange }: Props) {
         </div>
         {list.length > shown && <Button variant="secondary" onClick={() => setShown((n) => n + 10)}>Weitere {Math.min(10, list.length - shown)} anzeigen</Button>}
       </section>
+
+      {showDocs && report.accountId && <SharePointOverlay accountId={report.accountId} accountName={report.accountName} onClose={() => setShowDocs(false)} />}
 
       {creating && (
         <CreateItemSheet kind={creating} report={report} account={account} onClose={() => setCreating(undefined)} onCreated={added} />

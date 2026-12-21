@@ -13,13 +13,16 @@ const daysAgo = (d: number) => new Date(Date.now() - d * 86400000).toISOString()
 
 export const demoProvider: DataProvider = {
   mode: 'demo',
+  async getSharePointUrl() {
+    return 'https://moduspresales.sharepoint.com/sites/M365BusinessFiles/Customers/D00380';
+  },
   async getActivities() {
     await delay();
     return [
       { id: 'a1', type: 'task', typeLabel: 'Aufgabe', subject: 'Angebot Lizenzen nachfassen', date: daysAgo(-3), owner: 'Anna Innendienst', state: 'offen' as const, description: 'Nach Rückmeldung zum Angebot fragen.' },
       { id: 'a2', type: 'appointment', typeLabel: 'Termin', subject: 'Jahresgespräch 2026', date: daysAgo(20), owner: 'Ich', state: 'erledigt' as const },
       { id: 'a3', type: 'phonecall', typeLabel: 'Telefonanruf', subject: 'Rückruf Ansprechpartner IT', date: daysAgo(35), owner: 'Ben Technik', state: 'erledigt' as const },
-      { id: 'a4', type: 'email', typeLabel: 'E-Mail', subject: 'Unterlagen Customer Service', date: daysAgo(40), owner: 'Ich', state: 'erledigt' as const },
+      { id: 'a4', type: 'email', typeLabel: 'E-Mail', subject: 'Unterlagen Customer Service', date: daysAgo(40), owner: 'Ich', state: 'erledigt' as const, description: '<html><head><style>p{color:red}</style></head><body><p>Hallo Herr Müller,</p><p>anbei die <b>Unterlagen</b> zum Customer Service:</p><ul><li>Produktblatt</li><li>Preisliste 2027</li></ul><p>Viele Grüße<br>Ihr MODUS-Team</p><img src=x onerror=alert(1)><script>alert(2)</script></body></html>' },
     ];
   },
   async searchUsers(q) {
