@@ -34,6 +34,8 @@ export function CopilotPanel({ open, onClose, contextText, contextData, onInsert
   const [error, setError] = useState<string>();
   const [m365Available, setM365Available] = useState(false);
   const convRef = useRef<CopilotStudioConversation | null>(null);
+  /** Unterhaltungs-ID des Connectors, damit Rückfragen im selben Gespräch bleiben */
+  const connectorConvRef = useRef<string | undefined>(undefined);
   // Bevorzugt: Copilot-Studio-Connector (Anmeldung des Benutzers). Fallback: Direct Line.
   const useConnector = !!agent?.connectorAgentName && host.inPowerApps && connectorAvailable();
   const directLine = !useConnector && !!agent?.tokenEndpoint;
@@ -67,6 +69,11 @@ export function CopilotPanel({ open, onClose, contextText, contextData, onInsert
     return () => conv.stop();
   }, [open, agent, host.userName, useConnector]);
 
+  // Neues Gespräch, wenn Panel geöffnet oder Agent gewechselt wird
+  useEffect(() => {
+    connectorConvRef.current = undefined;
+  }, [open, agentId]);
+
   useEffect(() => endRef.current?.scrollIntoView({ behavior: 'smooth' }), [messages]);
 
   const withContext = (prompt: string) => (contextText ? `${prompt}\n\n${contextText}` : prompt);
@@ -79,9 +86,10 @@ export function CopilotPanel({ open, onClose, contextText, contextData, onInsert
     setError(undefined);
     try {
       if (useConnector) {
-        // Der Connector-Aufruf ist zustandslos: Berichtskontext deshalb jedes Mal mitschicken
+        // Berichtskontext jedes Mal mitschicken: er kann sich seit der letzten Frage geändert haben
         setThinking(true);
-        const reply = await askAgentViaConnector(agent!.connectorAgentName!, withContext(payload));
+        const reply = await askAgentViaConnector(agent!.connectorAgentName!, withContext(payload), connectorConvRef.current);
+        if (reply.conversationId) connectorConvRef.current = reply.conversationId;
         const texts = reply.responses.length ? reply.responses : reply.lastResponse ? [reply.lastResponse] : [];
         setMessages((prev) => [
           ...prev,

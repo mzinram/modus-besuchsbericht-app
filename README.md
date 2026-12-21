@@ -29,7 +29,7 @@ src/
     provider.ts                 ← Daten-Interface (UI kennt nur dieses)
     demoProvider.ts, demoData.ts← Beispieldaten für Entwicklung/Präsentation
     dataverse/dataverseProvider.ts ← Dataverse-Anbindung über @microsoft/power-apps/data
-    dataverse/dataSourcesInfo.ts← wird nach `pa app add data-source` ersetzt
+    dataverse/dataSourcesInfo.ts← verweist auf die von der CLI erzeugte Datei
     reportStore.ts              ← lokaler Offline-Speicher (IndexedDB)
   lib/
     geo.ts                      ← Entfernung, Umkreis, Navigations-Links, Routenreihenfolge
@@ -66,17 +66,21 @@ Die Demo-Daten spiegeln die vier echten Fragebögen: Erstgespräch Neukunde, Jah
 
 ## Nächste Schritte – gemeinsam mit Modus Master
 
-1. **CLI installieren und anmelden**
+Schritte 1–4 und 6 sind erledigt (21.12.2026). Die Datenquellen stehen in `power.config.json`, die generierten Services liegen unter `src/generated/`, und `dataMode` steht auf `'dataverse'`.
+
+> Hinweis für Container und Proxys: Die CLI nutzt das in Node eingebaute `fetch`. Hinter einem HTTPS-Proxy muss sie mit `NODE_USE_ENV_PROXY=1` laufen (ab Node 22.21).
+
+1. **CLI installieren und anmelden** ✅
    ```bash
    npm install --global @microsoft/power-apps-cli
    pa auth login
    ```
-2. **Code App für Modus Master initialisieren** (veröffentlicht noch nichts)
+2. **Code App für Modus Master initialisieren** (veröffentlicht noch nichts) ✅
    ```bash
    pa app init --display-name "Besuchsbericht" --environment-id 66b5f2af-c71f-e8df-a92c-7efc82da8e46
    ```
-3. **Tabellen-Mapping:** ist fertig und gegen die Metadaten von Modus Master abgeglichen (siehe oben).
-4. **Datenquellen hinzufügen**
+3. ✅ **Tabellen-Mapping:** ist fertig und gegen die Metadaten von Modus Master abgeglichen (siehe oben).
+4. **Datenquellen hinzufügen** ✅
    ```bash
    pa app add data-source --connector dataverse --table account
    pa app add data-source --connector dataverse --table annotation
@@ -86,12 +90,12 @@ Die Demo-Daten spiegeln die vier echten Fragebögen: Erstgespräch Neukunde, Jah
    pa app add data-source --connector dataverse --table modus_fragebogenfrage
    pa app add data-source --connector dataverse --table modus_besuchsantwort
    ```
-   Danach `src/data/dataverse/dataSourcesInfo.ts` auf die generierte Datei umstellen (Anleitung steht in der Datei) und in `appConfig.ts` `dataMode: 'dataverse'` setzen.
+   `src/data/dataverse/dataSourcesInfo.ts` verweist auf die generierte Datei, und `dataMode` steht auf `'dataverse'`.
 5. **Lokal gegen Modus Master testen:** `npm run dev` und `pa app run`, dann die URL **Local Play** öffnen.
-6. **Copilot Studio Agent „Movi“** (`cr8cf_movi._twjJ1l`) wird über den Copilot-Studio-Connector angebunden: `pa app add data-source --connector "shared_microsoftcopilotstudio" --connection-id <id>`. Details stehen in [`docs/copilot-studio-agent.md`](docs/copilot-studio-agent.md).
+6. ✅ **Copilot Studio Agent „MOVI. PLUS.“** (`cr8cf_movi._twjJ1l`) ist über den Copilot-Studio-Connector angebunden, mit einer vorhandenen Verbindung des Benutzers. Details stehen in [`docs/copilot-studio-agent.md`](docs/copilot-studio-agent.md).
 7. **Content Security Policy** (Power Platform Admin Center → Modus Master → Einstellungen → Datenschutz + Sicherheit → Content Security Policy → App):
    - `img-src`: `https://tile.openstreetmap.org` (oder der Kachel-Server, z. B. Azure Maps)
-   - `connect-src`: Host des Copilot-Studio-Token-Endpoints und `https://*.directline.botframework.com` bzw. der regionale Direct-Line-Host
+   - `connect-src`: nur nötig, wenn statt des Connectors der Direct-Line-Fallback genutzt wird (Host des Token-Endpoints und der regionale Direct-Line-Host)
 8. **Veröffentlichen (gemeinsam):** `npm run build` und danach `pa app push`
 
 ## Hinweise

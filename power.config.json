@@ -1,0 +1,65 @@
+{
+  "version": "1.0",
+  "appId": null,
+  "appDisplayName": "Besuchsbericht",
+  "region": "prod",
+  "appType": "CodeApp",
+  "environmentId": "66b5f2af-c71f-e8df-a92c-7efc82da8e46",
+  "description": "Mobile Besuchsberichte mit Fragebögen, Sprache, Fotos, Copilot und Navigation",
+  "buildPath": "./dist",
+  "buildEntryPoint": "index.html",
+  "localAppUrl": "http://localhost:3000",
+  "logoPath": "Default",
+  "connectionReferences": {
+    "f2a9698f-6256-4cd4-bd61-99f9d80faa91": {
+      "id": "/providers/Microsoft.PowerApps/apis/shared_microsoftcopilotstudio",
+      "displayName": "Microsoft Copilot Studio",
+      "dataSources": [
+        "microsoftcopilotstudio"
+      ],
+      "dataSets": {}
+    }
+  },
+  "databaseReferences": {
+    "default.cds": {
+      "dataSources": {
+        "firmen": {
+          "entitySetName": "accounts",
+          "logicalName": "account",
+          "isHidden": false
+        },
+        "termine": {
+          "entitySetName": "appointments",
+          "logicalName": "appointment",
+          "isHidden": false
+        },
+        "notizen": {
+          "entitySetName": "annotations",
+          "logicalName": "annotation",
+          "isHidden": false
+        },
+        "besuchsberichte": {
+          "entitySetName": "m365_visitreports",
+          "logicalName": "m365_visitreport",
+          "isHidden": false
+        },
+        "frageb_gen": {
+          "entitySetName": "modus_fragebogens",
+          "logicalName": "modus_fragebogen",
+          "isHidden": false
+        },
+        "fragebogen_fragen": {
+          "entitySetName": "modus_fragebogenfrages",
+          "logicalName": "modus_fragebogenfrage",
+          "isHidden": false
+        },
+        "besuchsantworten": {
+          "entitySetName": "modus_besuchsantworts",
+          "logicalName": "modus_besuchsantwort",
+          "isHidden": false
+        }
+      },
+      "environmentVariableName": ""
+    }
+  }
+}

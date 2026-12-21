@@ -9,7 +9,7 @@
   - Es sind **keine CSP-Freigaben** und keine Secrets im Browser nötig.
 - **Umsetzung:** `src/lib/copilotConnector.ts`, Konfiguration in `appConfig.copilotAgents` (`connectorAgentName`)
 
-### Einrichtung (einmalig, gemeinsam nach `pa app init`)
+### Einrichtung (erledigt am 21.12.2026)
 
 ```bash
 pa connection list
@@ -18,11 +18,23 @@ pa connection list
 pa app add data-source --connector "shared_microsoftcopilotstudio" --connection-id <connectionId>
 ```
 
-Danach prüfen, ob der Name der Datenquelle in `.power/schemas/appschemas/dataSourcesInfo.ts` zu `appConfig.dataverse.copilotStudio.dataSource` (`microsoftcopilotstudio`) passt, und ob die Parameter des generierten `ExecuteCopilotAsyncV2` (`message`, `notificationUrl`, `agentName`) zum Adapter passen.
+Ergebnis: Es wurde eine vorhandene Copilot-Studio-Verbindung des Benutzers verwendet. Die Datenquelle heißt `microsoftcopilotstudio`, der generierte Service ist `src/generated/services/MicrosoftCopilotStudioService.ts`.
+
+Die Parameter von `ExecuteCopilotAsyncV2` laut generiertem Schema (sie weichen vom Beispiel in der Microsoft-Doku ab):
+
+| Parameter | Ort | Inhalt |
+|---|---|---|
+| `Copilot` | Pfad | Schema-Name des Agents, `cr8cf_movi._twjJ1l` |
+| `body.message` | Body | Frage plus Berichtskontext |
+| `body.notificationUrl` | Body | Pflicht-Platzhalter `https://notificationurlplaceholder` |
+| `body.locale` | Body | `de-DE` |
+| `x-ms-conversation-id` | Header | ID aus der vorigen Antwort, damit Rückfragen im selben Gespräch bleiben |
+
+Der generierte Service gibt `void` zurück. `src/lib/copilotConnector.ts` ruft die Operation deshalb direkt mit passendem Antworttyp auf (`responses`, `lastResponse`, `conversationId`, `completed`, Groß-/Kleinschreibung tolerant).
 
 **Stand in MODUS Master (geprüft am 21.12.2026):** Der Agent heißt „MOVI. PLUS.“, ist aktiv, wurde am 21.12.2026 veröffentlicht, nutzt die integrierte Microsoft-Authentifizierung, und der Zugriff läuft über **Gruppenmitgliedschaft**. Alle Vertriebsmitarbeiter, die die App nutzen, müssen daher Mitglied dieser Gruppe sein.
 
-**Hinweis:** Ein Connector-Aufruf ist zustandslos. Die App schickt den Berichtskontext deshalb bei jeder Nachricht mit, inklusive der KI-Anweisung des Fragebogens.
+**Hinweis:** Die App setzt das Gespräch über `x-ms-conversation-id` fort und schickt den aktuellen Berichtskontext trotzdem bei jeder Nachricht mit, inklusive der KI-Anweisung des Fragebogens, weil sich der Bericht zwischendurch ändern kann.
 
 ### Alternativen (bleiben in der App verfügbar)
 - **Microsoft 365 Copilot-Seitenleiste:** `VITE_AGENT_MOVI_M365_ID` in `.env.local`

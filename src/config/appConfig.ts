@@ -50,7 +50,7 @@ export const appConfig = {
    * 'dataverse' → echte Daten aus Modus Master über das Power Apps SDK
    * Läuft die App außerhalb des Power-Apps-Hosts, wird automatisch auf 'demo' zurückgefallen.
    */
-  dataMode: 'demo' as DataMode,
+  dataMode: 'dataverse' as DataMode,
 
   /**
    * Abbildung auf die Dataverse-Tabellen in Modus Master (moduspresales.crm4.dynamics.com).
