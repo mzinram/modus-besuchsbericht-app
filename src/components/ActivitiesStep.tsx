@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { itemKinds } from './itemKinds';
 import { SharePointOverlay } from './SharePointOverlay';
 import { looksLikeHtml, sanitizeHtml } from '../lib/safeHtml';
 import {
   TaskListSquareLtrRegular, CallRegular, CalendarLtrRegular,
   MailRegular, NoteRegular, ArrowClockwiseRegular, CheckmarkCircleRegular, DismissCircleRegular, CircleRegular, ChevronDownRegular, PersonRegular,
-  AddRegular, DatabaseRegular, FolderOpenRegular, ChevronRightRegular,
+  AddRegular, SparkleRegular, DatabaseRegular, FolderOpenRegular, ChevronRightRegular,
 } from '@fluentui/react-icons';
 import { useApp } from '../AppState';
 import type { Account, CreatedCrmItem, CrmActivity, CrmUser, EmailHeader, NewCrmItem, NewItemKind, VisitReport } from '../domain/types';
@@ -29,12 +29,16 @@ interface Props {
   report: VisitReport;
   account?: Account;
   onChange: (patch: Partial<VisitReport>) => void;
+  /** Geladene Aktivitäten melden (Kontext für MOVI) */
+  onActivitiesLoaded?: (activities: CrmActivity[]) => void;
+  /** MOVI die Aktivitäten zusammenfassen lassen */
+  onSummarize?: () => void;
 }
 
 type Filter = 'alle' | 'offen' | 'erledigt';
 
 /** Schritt „Aktivitäten“: Neues für mich oder Kollegen anlegen, bisherige Aktivitäten des Kunden ansehen. */
-export function ActivitiesStep({ report, account, onChange }: Props) {
+export function ActivitiesStep({ report, account, onChange, onActivitiesLoaded, onSummarize }: Props) {
   const { provider, online } = useApp();
   const [creating, setCreating] = useState<NewItemKind>();
   const [showDocs, setShowDocs] = useState(false);
@@ -44,6 +48,8 @@ export function ActivitiesStep({ report, account, onChange }: Props) {
   const [shown, setShown] = useState(8);
   const [reload, setReload] = useState(0);
   const created = report.createdItems ?? [];
+  const onActivitiesLoadedRef = useRef(onActivitiesLoaded);
+  useEffect(() => { onActivitiesLoadedRef.current = onActivitiesLoaded; });
 
   useEffect(() => {
     if (!report.accountId || !online) return;
@@ -51,7 +57,7 @@ export function ActivitiesStep({ report, account, onChange }: Props) {
     const key = `${report.accountId}|${reload}`;
     provider
       .getActivities(report.accountId)
-      .then((items) => !cancelled && setLoaded({ key, items }))
+      .then((items) => { if (cancelled) return; setLoaded({ key, items }); onActivitiesLoadedRef.current?.(items); })
       .catch((e: Error) => !cancelled && setLoaded({ key, error: e.message }));
     return () => { cancelled = true; };
   }, [provider, report.accountId, online, reload]);
@@ -128,6 +134,11 @@ export function ActivitiesStep({ report, account, onChange }: Props) {
         <div className="panel-title">
           <span className="panel-tag">02</span>
           <div className="grow"><h2>Bisherige Aktivitäten</h2><p>Was gab es zuletzt bei {report.accountName || 'diesem Kunden'}?</p></div>
+          {onSummarize && (
+            <button type="button" className="movi-inline" onClick={onSummarize} disabled={!activities?.length}>
+              <SparkleRegular /> Mit MOVI zusammenfassen
+            </button>
+          )}
           <Button variant="ghost" size="sm" icon={<ArrowClockwiseRegular />} onClick={() => setReload((r) => r + 1)} disabled={!online || !report.accountId} aria-label="Aktualisieren" />
         </div>
         <Segmented

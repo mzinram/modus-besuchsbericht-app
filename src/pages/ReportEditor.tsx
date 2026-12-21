@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeftRegular, BotSparkleRegular, DeleteRegular, ClipboardTaskListLtrRegular,
   PersonWalkingRegular, SearchRegular, CallRegular, EditRegular, InfoRegular, CheckmarkRegular, ArrowRightRegular,
   SendRegular, SaveRegular, LightbulbFilamentRegular, SparkleRegular, CloudCheckmarkRegular, ChevronRightRegular,
 } from '@fluentui/react-icons';
 import { useApp } from '../AppState';
-import type { Account, AnswerValue, Contact, VisitMode, VisitReport } from '../domain/types';
+import type { Account, AnswerValue, Contact, CrmActivity, VisitMode, VisitReport } from '../domain/types';
 import { QuestionField } from '../components/QuestionField';
 import { CheckInBar } from '../components/CheckInBar';
 import { ActivitiesStep } from '../components/ActivitiesStep';
@@ -15,7 +15,7 @@ import { isAnswered } from '../domain/answers';
 import { PhotoCapture } from '../components/PhotoCapture';
 import { DictationButton } from '../components/DictationButton';
 import { NavigateButton } from '../components/NavigateButton';
-import { CopilotPanel } from '../components/CopilotPanel';
+import { CopilotPanel, type SituationPrompt } from '../components/CopilotPanel';
 import { Avatar, Badge, Button, Dialog, Field, LinkButton, Notice, Select, TextArea, TextInput, Toggle, cx, type Tone } from '../components/ui';
 import { distanceKm, formatAddress, formatDistance } from '../lib/geo';
 import { appConfig } from '../config/appConfig';
@@ -28,6 +28,54 @@ const steps = [
   { title: 'Aktivitäten', hint: 'Aufgaben, Chancen, Kontakte' },
   { title: 'Ergebnis festhalten', hint: 'Vereinbarungen & Senden' },
 ];
+/** MOVI situativ: Vorschläge passend zum aktuellen Schritt */
+const stepSituations: { title: string; hint: string; cta: string; prompts: SituationPrompt[] }[] = [
+  {
+    title: 'Vorbereitung auf den Besuch', hint: 'MOVI hilft vor dem Termin', cta: 'Briefing, Gesprächsziele, Fragen an den Kunden',
+    prompts: [
+      { label: 'Briefing vor dem Termin', description: 'Was ich über den Kunden wissen sollte', prompt: 'Gib mir ein kurzes Briefing für meinen Besuch bei diesem Kunden: Wer ist der Kunde, was lief zuletzt, worauf sollte ich achten?' },
+      { label: 'Gesprächsziele vorschlagen', description: 'Was ich aus dem Termin mitnehmen sollte', prompt: 'Schlage mir 3–5 konkrete Ziele für diesen Besuch vor, passend zu Thema und Gesprächsgrund.' },
+      { label: 'Fragen für das Gespräch', description: 'Gute Einstiegs- und Bedarfsfragen', prompt: 'Welche Fragen sollte ich dem Kunden in diesem Gespräch stellen? Bitte gegliedert nach Einstieg, Bedarf und Abschluss.' },
+    ],
+  },
+  {
+    title: 'Während des Gesprächs', hint: 'MOVI hilft beim Mitschreiben', cta: 'Notizen ordnen, Rückfragen, Einwände',
+    prompts: [
+      { label: 'Notizen strukturieren', description: 'Stichpunkte sauber gliedern', prompt: 'Strukturiere meine Gesprächsnotizen und die Antworten aus dem Fragebogen übersichtlich in Stichpunkten (Ausgangslage, Bedarf, Themen, offene Punkte).' },
+      { label: 'Was sollte ich noch fragen?', description: 'Lücken im Gespräch erkennen', prompt: 'Welche wichtigen Punkte habe ich in diesem Gespräch noch nicht geklärt? Schlage mir gezielte Rückfragen vor, die ich jetzt noch stellen kann.' },
+      { label: 'Einwand behandeln', description: 'Argumente für typische Bedenken', prompt: 'Welche Einwände könnte der Kunde auf Basis des bisherigen Gesprächs haben, und wie kann ich jeweils kurz und überzeugend darauf antworten?' },
+      { label: 'Fragebogen auswerten', description: 'Kernaussagen der Antworten', prompt: 'Werte die Antworten aus dem Fragebogen aus: Was sind die Kernaussagen, und welche Chancen ergeben sich daraus?' },
+    ],
+  },
+  {
+    title: 'Aktivitäten des Kunden', hint: 'MOVI kennt die bisherigen Aktivitäten aus dem CRM', cta: 'Aktivitäten zusammenfassen, offene Punkte, Vorschläge',
+    prompts: [
+      { label: 'Aktivitäten zusammenfassen', description: 'Was ist bisher beim Kunden passiert?', prompt: 'Fasse die bisherigen Aktivitäten bei diesem Kunden kurz zusammen: Was ist zuletzt passiert, welche Themen ziehen sich durch, wer war beteiligt?' },
+      { label: 'Offene und überfällige Punkte', description: 'Was ist noch zu erledigen?', prompt: 'Welche Aktivitäten bei diesem Kunden sind noch offen oder überfällig? Liste sie mit Zuständigem und Fälligkeit auf und sage mir, was ich im Gespräch ansprechen sollte.' },
+      { label: 'Letzte E-Mails zusammenfassen', description: 'Worum ging es in der Korrespondenz?', prompt: 'Fasse die letzten E-Mails mit diesem Kunden zusammen: Worum ging es, was wurde zugesagt, was ist offen?' },
+      { label: 'Nächste Aktivitäten vorschlagen', description: 'Aufgaben für mich und den Innendienst', prompt: 'Schlage mir auf Basis dieses Besuchs und der bisherigen Aktivitäten konkrete nächste Aktivitäten vor (Aufgabe, Telefonat oder Termin), jeweils mit Betreff, Zuständigkeit (ich oder Innendienst) und Fälligkeit.' },
+    ],
+  },
+  {
+    title: 'Ergebnis festhalten', hint: 'MOVI formuliert für Sie', cta: 'Vereinbarungen, nächste Schritte, Follow-up-Mail',
+    prompts: [
+      { label: 'Vereinbarungen formulieren', description: 'Aus den Notizen ableiten', prompt: 'Formuliere aus meinen Notizen die getroffenen Vereinbarungen mit dem Kunden – kurz, konkret, als Stichpunkte.' },
+      { label: 'Nächste Schritte vorschlagen', description: 'Wer macht was bis wann', prompt: 'Schlage auf Basis dieses Besuchsberichts konkrete nächste Schritte vor – jeweils mit Verantwortlichem und Termin.' },
+      { label: 'Follow-up-Mail an den Kunden', description: 'Freundliche Zusammenfassung zum Versenden', prompt: 'Formuliere eine freundliche Follow-up-E-Mail an den Kunden zu diesem Besuch mit Dank, Zusammenfassung, Vereinbarungen und nächsten Schritten.' },
+      { label: 'Bericht zusammenfassen', description: 'Kurzfassung für das CRM', prompt: 'Fasse diesen Besuchsbericht kurz und prägnant zusammen (max. 5 Sätze).' },
+      { label: 'Fehlende Infos prüfen', description: 'Ist der Bericht vollständig?', prompt: 'Welche wichtigen Informationen fehlen in diesem Besuchsbericht noch? Stelle mir gezielte Rückfragen.' },
+    ],
+  },
+];
+
+/** HTML (E-Mails) als kurzer Klartext für den MOVI-Kontext */
+const plain = (html?: string, max = 400) => {
+  if (!html) return '';
+  const t = /<[a-z]/i.test(html) ? new DOMParser().parseFromString(html, 'text/html').body.textContent ?? '' : html;
+  const c = t.replace(/\s+/g, ' ').trim();
+  return c.length > max ? `${c.slice(0, max)}…` : c;
+};
+
 const statusInfo: Record<VisitReport['status'], { label: string; tone: Tone }> = {
   entwurf: { label: 'Entwurf', tone: 'neutral' },
   bereit: { label: 'Wartet auf Netz', tone: 'warning' },
@@ -48,14 +96,19 @@ export function ReportEditor({ reportId, onBack, onNew }: Props) {
   const [step, setStep] = useState(initial?.accountId ? 1 : 0);
   const [showErrors, setShowErrors] = useState(false);
   const [copilotOpen, setCopilotOpen] = useState(false);
+  const [moviPrompt, setMoviPrompt] = useState<SituationPrompt>();
+  const [loadedActivities, setLoadedActivities] = useState<{ accountId?: string; list: CrmActivity[] }>();
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [savedAt, setSavedAt] = useState<string>();
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [changingCustomer, setChangingCustomer] = useState(!initial?.accountId);
   const dirty = useRef(false);
+  const clearMoviPrompt = useCallback(() => setMoviPrompt(undefined), []);
 
   const account = report?.accountId ? accountById(report.accountId) : undefined;
+  // nur Aktivitäten des aktuell gewählten Kunden als MOVI-Kontext
+  const customerActivities = loadedActivities?.accountId === report?.accountId ? loadedActivities?.list : undefined;
   const questionnaire = questionnaires.find((q) => q.id === report?.questionnaireId);
   const questions = useMemo(() => [...(questionnaire?.questions ?? [])].sort((a, b) => a.order - b.order), [questionnaire]);
 
@@ -111,10 +164,17 @@ export function ReportEditor({ reportId, onBack, onNew }: Props) {
       report.notes ? `Gesprächsnotizen: ${report.notes}` : null,
       report.agreements ? `Vereinbarungen: ${report.agreements}` : null,
       report.nextSteps ? `Weitere Vorgehensweise: ${report.nextSteps}` : null,
+      ...(customerActivities?.length
+        ? [
+            `Bisherige Aktivitäten des Kunden im CRM (neueste zuerst, ${Math.min(customerActivities.length, 30)} von ${customerActivities.length}):`,
+            ...customerActivities.slice(0, 30).map((a) =>
+              `- ${a.typeLabel} | ${a.date ? new Date(a.date).toLocaleDateString('de-DE') : 'ohne Datum'} | ${a.state} | ${a.owner ?? '–'} | ${a.subject}${a.description ? ` – ${plain(a.description)}` : ''}`),
+          ]
+        : []),
       ...(report.createdItems ?? []).map((c) => `Im CRM angelegt: ${itemKinds[c.kind].label} „${c.title}“${c.ownerName ? ` für ${c.ownerName}` : ''}`),
     ];
     return lines.filter(Boolean).join('\n');
-  }, [report, account, questionnaire, questions]);
+  }, [report, account, questionnaire, questions, customerActivities]);
 
   if (!report) {
     return (
@@ -348,7 +408,7 @@ export function ReportEditor({ reportId, onBack, onNew }: Props) {
             </>
           )}
 
-          {step === 2 && <ActivitiesStep report={report} account={account} onChange={update} />}
+          {step === 2 && <ActivitiesStep report={report} account={account} onChange={update} onActivitiesLoaded={(list) => setLoadedActivities({ accountId: report.accountId, list })} onSummarize={() => { setMoviPrompt(stepSituations[2].prompts[0]); setCopilotOpen(true); }} />}
 
           {step === 3 && (
             <>
@@ -411,7 +471,7 @@ export function ReportEditor({ reportId, onBack, onNew }: Props) {
           </div>
           <button type="button" className="copilot-cta" onClick={() => setCopilotOpen(true)}>
             <BotSparkleRegular />
-            <div><strong>MOVI fragen</strong><span>Zusammenfassen, nächste Schritte, E-Mail an den Kunden</span></div>
+            <div><strong>MOVI fragen</strong><span>{stepSituations[step]?.cta}</span></div>
             <ChevronRightRegular style={{ marginLeft: 'auto' }} />
           </button>
           <div className="tip">
@@ -445,8 +505,11 @@ export function ReportEditor({ reportId, onBack, onNew }: Props) {
 
       <CopilotPanel
         open={copilotOpen}
-        onClose={() => setCopilotOpen(false)}
+        onClose={() => { setCopilotOpen(false); setMoviPrompt(undefined); }}
         contextText={contextText}
+        situation={stepSituations[step]}
+        pendingPrompt={moviPrompt}
+        onPendingHandled={clearMoviPrompt}
         contextLabel={[report.accountName || 'Neuer Besuch', report.subject].filter(Boolean).join(' – ')}
         contextData={{
           accountId: report.accountId,

@@ -805,3 +805,24 @@ input[type="range"] { width: 100%; accent-color: var(--navy); }
 .create-group .create-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (max-width: 900px) { .create-group .create-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 640px) { .create-group { padding: 10px; } }
+
+/* MOVI: situative Vorschläge je Schritt */
+.situation { border: 1px solid var(--border); border-radius: 14px; overflow: hidden; background: linear-gradient(180deg, #fbf3f8, #fff); }
+.situation-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px; color: var(--magenta); }
+.situation-head svg { font-size: 20px; flex: none; }
+.situation-head div { display: flex; flex-direction: column; }
+.situation-head strong { color: var(--navy); font-size: 14px; }
+.situation-head span { color: var(--muted); font-size: 12.5px; }
+.situation-list { display: flex; flex-direction: column; border-top: 1px solid var(--border); }
+.situation-item { display: flex; align-items: center; gap: 10px; padding: 11px 14px; border: 0; background: #fff; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.situation-item + .situation-item { border-top: 1px solid var(--border); }
+.situation-item:hover:not(:disabled) { background: #f7f0f5; }
+.situation-item:disabled { opacity: .5; cursor: not-allowed; }
+.situation-item .info { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.situation-item strong { font-size: 14px; color: var(--navy); }
+.situation-item small { color: var(--muted); font-size: 12.5px; }
+.situation-item > svg { color: var(--magenta); flex: none; }
+.quick-label { width: 100%; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.movi-inline { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #e8c6da; background: #fbf3f8; color: var(--magenta); font: inherit; font-size: 13px; font-weight: 600; border-radius: 999px; padding: 6px 12px; cursor: pointer; }
+.movi-inline:hover:not(:disabled) { background: #f6e4ef; }
+.movi-inline:disabled { opacity: .5; cursor: not-allowed; }

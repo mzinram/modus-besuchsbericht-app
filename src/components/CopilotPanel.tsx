@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { DocumentTextRegular, SendRegular, BotSparkleRegular, OpenRegular, ArrowDownloadRegular } from '@fluentui/react-icons';
+import { DocumentTextRegular, SendRegular, BotSparkleRegular, OpenRegular, ArrowDownloadRegular, SparkleRegular, ChevronRightRegular } from '@fluentui/react-icons';
 import { isCopilotEnabled, sendPromptToCopilot, showCopilot } from '@microsoft/power-apps/copilot';
 import { appConfig, type CopilotAgentConfig } from '../config/appConfig';
 import { CopilotStudioConversation, type ChatMessage } from '../lib/directLine';
@@ -29,11 +29,18 @@ interface Props {
   contextData?: Record<string, unknown>;
   /** Wohin eine Agent-Antwort im Bericht übernommen werden kann */
   insertTargets?: InsertTarget[];
+  /** Situative Vorschläge passend zur aktuellen Seite (z. B. Schritt „Aktivitäten“) */
+  situation?: { title: string; hint?: string; prompts: SituationPrompt[] };
+  /** Beim Öffnen direkt diese Frage stellen */
+  pendingPrompt?: SituationPrompt;
+  onPendingHandled?: () => void;
 }
+
+export interface SituationPrompt { label: string; prompt: string; description?: string }
 
 const agents: CopilotAgentConfig[] = appConfig.copilotAgents;
 
-export function CopilotPanel({ open, onClose, contextText, contextLabel, contextData, insertTargets }: Props) {
+export function CopilotPanel({ open, onClose, contextText, contextLabel, contextData, insertTargets, situation, pendingPrompt, onPendingHandled }: Props) {
   const { host, provider, agentClientIds } = useApp();
   const [agentId, setAgentId] = useState<string | undefined>(agents[0]?.id);
   const agent = useMemo(() => agents.find((a) => a.id === agentId), [agentId]);
@@ -198,7 +205,21 @@ export function CopilotPanel({ open, onClose, contextText, contextLabel, context
   };
 
   const m365 = !!agent?.m365AgentId && m365Available;
+
   const chatEnabled = useSdk || useConnector || directLine || demoChat;
+
+  /** Vorschlag ausführen – gleicher Weg wie die Schnellfragen */
+  const runPrompt = (qp: SituationPrompt) =>
+    useSdk || useConnector || demoChat ? send(qp.label, qp.prompt) : directLine ? send(qp.label, withContext(qp.prompt)) : sendToM365(qp.prompt);
+  const runPromptRef = useRef(runPrompt);
+  useEffect(() => { runPromptRef.current = runPrompt; });
+
+  // Direkt beim Öffnen gestellte Frage (z. B. „Aktivitäten zusammenfassen“) – erst nach der Anmeldung
+  useEffect(() => {
+    if (!open || !pendingPrompt || !(chatEnabled || m365) || (useSdk && signedIn !== true)) return;
+    const t = window.setTimeout(() => { void runPromptRef.current(pendingPrompt); onPendingHandled?.(); }, 50);
+    return () => window.clearTimeout(t);
+  }, [open, pendingPrompt, chatEnabled, m365, useSdk, signedIn, onPendingHandled]);
 
   return (
     <Sheet
@@ -245,14 +266,28 @@ export function CopilotPanel({ open, onClose, contextText, contextLabel, context
       )}
       {error && <Notice tone="danger">{error}</Notice>}
 
+      {situation && situation.prompts.length > 0 && (
+        <div className="situation">
+          <div className="situation-head"><SparkleRegular /><div><strong>{situation.title}</strong>{situation.hint && <span>{situation.hint}</span>}</div></div>
+          <div className="situation-list">
+            {situation.prompts.map((qp) => (
+              <button key={qp.label} type="button" className="situation-item" disabled={(!chatEnabled && !m365) || thinking} onClick={() => runPrompt(qp)}>
+                <span className="info"><strong>{qp.label}</strong>{qp.description && <small>{qp.description}</small>}</span>
+                <ChevronRightRegular />
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       <div className="quick">
-        {agent?.quickPrompts.map((qp) => (
+        {!situation && agent?.quickPrompts.map((qp) => (
           <button
             key={qp.label}
             type="button"
             className="chip"
             disabled={!chatEnabled && !m365}
-            onClick={() => (useSdk || useConnector || demoChat ? send(qp.label, qp.prompt) : directLine ? send(qp.label, withContext(qp.prompt)) : sendToM365(qp.prompt))}
+            onClick={() => runPrompt(qp)}
           >
             {qp.label}
           </button>
