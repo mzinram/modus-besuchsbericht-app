@@ -524,7 +524,7 @@ svg { flex-shrink: 0; }
 .map-wrap .leaflet-container { position: absolute; inset: 0; font-family: var(--font); }
 .map-float { position: absolute; top: 14px; left: 14px; right: 14px; z-index: 500; display: flex; gap: 8px; pointer-events: none; }
 .map-float > * { pointer-events: auto; }
-.map-float .input-icon { flex: 1; max-width: 420px; }
+.map-float .input-icon { flex: 1; max-width: 420px; min-width: 0; }
 .map-float .input { box-shadow: var(--shadow); border-color: transparent; }
 .map-float .btn { box-shadow: var(--shadow); }
 .acc-row { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-top: 1px solid var(--border); cursor: pointer; background: none; border-left: 3px solid transparent; border-right: 0; border-bottom: 0; width: 100%; text-align: left; }
@@ -550,8 +550,37 @@ input[type="range"] { width: 100%; accent-color: var(--navy); }
   background: var(--navy); border: 2px solid #fff; box-shadow: 0 3px 8px rgba(2,15,39,.4);
   color: #fff; font: 700 12px var(--font); display: grid; place-items: center;
 }
+.map-pin > span { transform: rotate(45deg); line-height: 1; }
 .map-pin.interessent { background: var(--orange); }
 .map-pin.selected { background: var(--magenta); width: 38px; height: 38px; }
+.map-pin.muted { opacity: .55; box-shadow: 0 2px 5px rgba(2,15,39,.25); }
+.map-pin.tour { background: var(--magenta); opacity: 1; }
+.map-pin-host { background: none; border: 0; }
+/* Feine Linien zwischen den Kacheln (Rundung bei Zoom-Animation/Skalierung): Kacheln minimal überlappen */
+.map-wrap .leaflet-tile-container img.leaflet-tile { width: 256.75px !important; height: 256.75px !important; }
+.map-wrap .leaflet-container { background: #e9edf0; }
+
+/* Tourplanung */
+.route-panel { padding: 16px; display: flex; flex-direction: column; gap: 10px; flex: none; max-height: 55%; overflow: auto; }
+.route-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.route-head > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.route-head strong { color: var(--navy); font-size: 17px; }
+.route-head small { color: var(--muted); font-weight: 600; font-size: 13px; }
+.route-options { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; }
+.check { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.check input { width: 16px; height: 16px; accent-color: var(--navy); }
+.route-stops { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.route-stop { display: flex; align-items: center; gap: 10px; padding: 8px 2px; border-top: 1px solid var(--border); }
+.route-stop .info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.route-stop .info strong { font-size: 14px; color: var(--navy); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.route-stop .info small { font-size: 12px; color: var(--muted); }
+.route-index { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--magenta); color: #fff; font-size: 12px; font-weight: 700; }
+.route-stop.origin .route-index { background: #1d7fe0; font-size: 14px; }
+.route-actions { display: flex; flex: none; }
+.route-actions .btn { width: 30px; height: 30px; padding: 0; }
+.route-foot { display: flex; gap: 8px; justify-content: space-between; }
+.tour-mark { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; border: 1.5px dashed var(--border); color: var(--muted); font-size: 13px; font-weight: 700; }
+.tour-mark.on { border: 0; background: var(--magenta); color: #fff; }
 .map-me { width: 18px; height: 18px; border-radius: 50%; background: #1d7fe0; border: 3px solid #fff; box-shadow: 0 0 0 7px rgba(29,127,224,.22); }
 .leaflet-popup-content-wrapper { border-radius: 12px; }
 .leaflet-control-layers { border-radius: 10px !important; border: 0 !important; box-shadow: var(--shadow) !important; }
@@ -561,6 +590,11 @@ input[type="range"] { width: 100%; accent-color: var(--navy); }
   .map-wrap { height: 52vh; order: -1; }
   .map-side .card { max-height: none; }
   .map-list { overflow: visible; }
+  .route-panel { max-height: none; }
+}
+@media (max-width: 600px) {
+  .map-float .btn > span { display: none; }
+  .map-float .btn { width: 44px; padding: 0; }
 }
 
 /* ==========================================================================

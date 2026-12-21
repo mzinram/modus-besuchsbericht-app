@@ -1,11 +1,15 @@
-import { useEffect, useMemo, useState } from 'react';
-import { LocationRegular, SearchRegular, PersonWalkingRegular, CallRegular, DirectionsRegular, DismissRegular, DocumentEditRegular } from '@fluentui/react-icons';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  LocationRegular, SearchRegular, PersonWalkingRegular, CallRegular, DirectionsRegular, DismissRegular, DocumentEditRegular,
+  ArrowUpRegular, ArrowDownRegular, AddRegular, CheckmarkRegular, VehicleCarRegular,
+} from '@fluentui/react-icons';
 import { useApp } from '../AppState';
 import { AccountMap } from '../components/AccountMap';
 import { NavigateButton } from '../components/NavigateButton';
 import { Avatar, Badge, Button, EmptyState, LinkButton, Notice, Segmented, TextInput, cx } from '../components/ui';
 import { appConfig } from '../config/appConfig';
-import { distanceKm, formatAddress, formatDistance, multiStopRouteUrl, orderByNearestNeighbour } from '../lib/geo';
+import { distanceKm, formatAddress, formatDistance, orderByNearestNeighbour } from '../lib/geo';
+import { drive, driveTime, formatKm, tourNavigationUrl, type DriveRoute, type Stop } from '../lib/routing';
 import type { Account } from '../domain/types';
 
 interface Props {
@@ -15,6 +19,10 @@ interface Props {
 
 type Filter = 'alle' | 'kunde' | 'interessent';
 const maxRadius = 300;
+/** Google Maps nimmt Start, 9 Zwischenstopps und Ziel */
+const maxTourStops = 10;
+
+interface RouteState { route?: DriveRoute; error?: string; busy: boolean }
 
 /** Karte mit Firmen in der Nähe – inkl. Navigation und spontanem Besuch. */
 export function MapPage({ onStart, onOpenReport }: Props) {
@@ -24,6 +32,11 @@ export function MapPage({ onStart, onOpenReport }: Props) {
   const [filter, setFilter] = useState<Filter>('alle');
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<Account>();
+  const [planning, setPlanning] = useState(false);
+  const [tour, setTour] = useState<string[]>([]);
+  const [fromMe, setFromMe] = useState(true);
+  const [optimize, setOptimize] = useState(false);
+  const [routeState, setRouteState] = useState<RouteState>({ busy: false });
 
   useEffect(() => {
     if (!position) return;
@@ -60,11 +73,72 @@ export function MapPage({ onStart, onOpenReport }: Props) {
   }, [accounts, position, list.length, searching]);
   const suggestedRadius = nearestOutside.length ? Math.ceil(nearestOutside[Math.min(4, nearestOutside.length - 1)].d / 5) * 5 : undefined;
 
-  const draft = selected && reports.find((r) => r.accountId === selected.id && r.status !== 'synchronisiert');
-  const route = () => {
-    if (!position) return;
-    window.open(multiStopRouteUrl(orderByNearestNeighbour(position, list.slice(0, 9))), '_blank', 'noopener');
+  /** Pins: alle Firmen (Filter und Suche gelten), nicht nur die im Umkreis – so bleiben beim Zoomen alle sichtbar */
+  const pins = useMemo(() => {
+    const s = search.trim().toLowerCase();
+    return accounts
+      .filter((a) => filter === 'alle' || a.kind === filter)
+      .filter((a) => !s || a.name.toLowerCase().includes(s) || a.city?.toLowerCase().includes(s));
+  }, [accounts, filter, search]);
+  const listIds = useMemo(() => list.map((a) => a.id), [list]);
+  const highlight = useMemo(() => new Set(listIds), [listIds]);
+
+  // ---------- Tour ----------
+  const byId = useMemo(() => new Map([...accounts, ...nearby].map((a) => [a.id, a])), [accounts, nearby]);
+  const tourAccounts = tour.map((id) => byId.get(id)).filter((a): a is Account => !!a && a.latitude != null && a.longitude != null);
+  const origin: Stop[] = fromMe && position ? [{ lat: position.latitude, lon: position.longitude }] : [];
+  const stops: Stop[] = [...origin, ...tourAccounts.map((a) => ({ lat: a.latitude!, lon: a.longitude! }))];
+  const stopsKey = stops.map((p) => `${p.lat.toFixed(5)},${p.lon.toFixed(5)}`).join(';');
+  const latest = useRef({ stops, tourIds: tourAccounts.map((a) => a.id), offset: origin.length });
+  useEffect(() => { latest.current = { stops, tourIds: tourAccounts.map((a) => a.id), offset: origin.length }; });
+
+  useEffect(() => {
+    const { stops: current } = latest.current;
+    if (!planning || !mapKey || current.length < 2) { setRouteState({ busy: false }); return; }
+    const ctl = new AbortController();
+    setRouteState((r) => ({ ...r, busy: true, error: undefined }));
+    const timer = window.setTimeout(() => {
+      drive(mapKey, current, optimize, ctl.signal)
+        .then((route) => {
+          setRouteState({ route, busy: false });
+          const { tourIds, offset } = latest.current;
+          if (optimize && route.order.some((v, i) => v !== i)) {
+            const reordered = route.order.filter((i) => i >= offset).map((i) => tourIds[i - offset]);
+            if (reordered.length === tourIds.length) setTour(reordered);
+          }
+        })
+        .catch((e: Error) => e.name !== 'AbortError' && setRouteState({ busy: false, error: e.message }));
+    }, 400);
+    return () => { window.clearTimeout(timer); ctl.abort(); };
+  }, [planning, mapKey, stopsKey, optimize]);
+
+  const toggleTour = (a: Account) => {
+    if (a.latitude == null || a.longitude == null) return;
+    setTour((t) => (t.includes(a.id) ? t.filter((x) => x !== a.id) : t.length >= maxTourStops ? t : [...t, a.id]));
   };
+  const move = (id: string, by: number) => {
+    setTour((t) => {
+      const i = t.indexOf(id), j = i + by;
+      if (i < 0 || j < 0 || j >= t.length) return t;
+      const c = [...t]; [c[i], c[j]] = [c[j], c[i]];
+      return c;
+    });
+    setOptimize(false);
+  };
+  const startPlanning = () => {
+    setPlanning(true);
+    setSelected(undefined);
+    if (!position) void locate();
+  };
+  const suggestNearest = () => {
+    const candidates = list.filter((a) => a.latitude != null && !tour.includes(a.id));
+    const ordered = position ? orderByNearestNeighbour(position, candidates) : candidates;
+    setTour((t) => [...t, ...ordered.map((a) => a.id)].slice(0, maxTourStops));
+  };
+  const route = routeState.route;
+  const legs = route?.legs ?? [];
+
+  const draft = selected && reports.find((r) => r.accountId === selected.id && r.status !== 'synchronisiert');
   const counts = {
     alle: source.length,
     kunde: source.filter((a) => a.kind === 'kunde').length,
@@ -79,14 +153,66 @@ export function MapPage({ onStart, onOpenReport }: Props) {
             <h2 style={{ fontSize: 22 }}>Firmen in der Nähe</h2>
             <p>{searching ? `${list.length} Treffer in allen Firmen` : position ? `${list.length} im Umkreis von ${radius} km` : `${list.length} Firmen`}</p>
           </div>
-          {position && list.length > 1 && <Button size="sm" variant="secondary" icon={<DirectionsRegular />} onClick={route}>Route planen</Button>}
         </div>
         {!mapKey && provider.mode === 'dataverse' && (
           <Notice tone="warning" title="Kartenhintergrund fehlt">
             In MODUS Master ist noch kein Azure-Maps-Schlüssel hinterlegt (Umgebungsvariable „Azure Maps Schlüssel (Besuchsbericht)“). Firmen, Entfernungen und Navigation funktionieren trotzdem.
           </Notice>
         )}
-        {positionError && <Notice tone="warning">{positionError} Es werden alle Firmen angezeigt.</Notice>}
+        {planning && (
+          <div className="card route-panel">
+            <div className="route-head">
+              <div>
+                <strong>Meine Tour</strong>
+                <small>
+                  {routeState.busy ? 'Route wird berechnet …'
+                    : route ? `${formatKm(route.distance)} · ${driveTime(route.duration)} Fahrzeit`
+                    : stops.length < 2 ? 'Firmen auf der Karte oder in der Liste antippen'
+                    : mapKey ? '' : 'Fahrzeit nur mit Azure-Maps-Schlüssel'}
+                </small>
+              </div>
+              {stops.length >= 2 && (
+                <LinkButton href={tourNavigationUrl(stops)} target="_blank" rel="noopener noreferrer" variant="primary" size="sm" icon={<VehicleCarRegular />}>Navigation</LinkButton>
+              )}
+            </div>
+            <div className="route-options">
+              <label className="check"><input type="checkbox" checked={fromMe} onChange={(e) => { setFromMe(e.target.checked); if (e.target.checked && !position) void locate(); }} />Start an meinem Standort</label>
+              {mapKey && <label className="check"><input type="checkbox" checked={optimize} disabled={stops.length < 4} onChange={(e) => setOptimize(e.target.checked)} />Reihenfolge optimieren</label>}
+            </div>
+            {routeState.error && <Notice tone="warning">{routeState.error}</Notice>}
+            <ol className="route-stops">
+              {fromMe && (
+                <li className="route-stop origin">
+                  <span className="route-index"><LocationRegular /></span>
+                  <span className="info"><strong>Mein Standort</strong><small>{position ? 'Startpunkt' : positionError ?? 'Wird bestimmt …'}</small></span>
+                </li>
+              )}
+              {tourAccounts.map((a, i) => {
+                const leg = legs[i + origin.length - 1];
+                return (
+                  <li key={a.id} className="route-stop">
+                    <span className="route-index">{i + 1}</span>
+                    <span className="info">
+                      <strong>{a.name}</strong>
+                      <small>{[leg && `Anfahrt ${driveTime(leg.duration)} (${formatKm(leg.distance)})`, a.city].filter(Boolean).join(' · ')}</small>
+                    </span>
+                    <span className="route-actions">
+                      <Button size="sm" variant="ghost" icon={<ArrowUpRegular />} disabled={i === 0} onClick={() => move(a.id, -1)} aria-label="Nach oben" />
+                      <Button size="sm" variant="ghost" icon={<ArrowDownRegular />} disabled={i === tourAccounts.length - 1} onClick={() => move(a.id, 1)} aria-label="Nach unten" />
+                      <Button size="sm" variant="ghost" icon={<DismissRegular />} onClick={() => toggleTour(a)} aria-label="Aus der Tour entfernen" />
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
+            <div className="route-foot">
+              <Button size="sm" variant="secondary" icon={<AddRegular />} disabled={tour.length >= maxTourStops || !list.length} onClick={suggestNearest}>Nächste aus der Liste</Button>
+              {tour.length > 0 && <Button size="sm" variant="ghost" onClick={() => setTour([])}>Leeren</Button>}
+            </div>
+            {tour.length >= maxTourStops && <small className="muted">Höchstens {maxTourStops} Firmen pro Tour.</small>}
+          </div>
+        )}
+        {positionError && !planning && <Notice tone="warning">{positionError} Es werden alle Firmen angezeigt.</Notice>}
         <Segmented
           label="Filter"
           value={filter}
@@ -115,14 +241,20 @@ export function MapPage({ onStart, onOpenReport }: Props) {
           <div className="map-list">
             {list.length === 0 && !nearestOutside.length && <EmptyState icon={<SearchRegular />} title="Keine Firma gefunden">Suche oder Filter anpassen.</EmptyState>}
             {list.map((a) => (
-              <div key={a.id} role="button" tabIndex={0} className={cx('acc-row', selected?.id === a.id && 'active')} onClick={() => setSelected(a)} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), setSelected(a))}>
+              <div key={a.id} role="button" tabIndex={0} className={cx('acc-row', (planning ? tour.includes(a.id) : selected?.id === a.id) && 'active')} onClick={() => (planning ? toggleTour(a) : setSelected(a))} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), planning ? toggleTour(a) : setSelected(a))}>
                 <Avatar name={a.name} size={36} tone={a.kind === 'interessent' ? 'orange' : undefined} />
                 <span className="info">
                   <strong>{a.name}</strong>
                   <span>{[a.industry, a.city].filter(Boolean).join(' · ') || '–'}</span>
                 </span>
                 {a.distance != null && <span className="acc-dist">{formatDistance(a.distance)}</span>}
-                <NavigateButton account={a} compact />
+                {planning ? (
+                  <span className={cx('tour-mark', tour.includes(a.id) && 'on')} aria-hidden="true">
+                    {tour.includes(a.id) ? tour.indexOf(a.id) + 1 : a.latitude == null ? '–' : <AddRegular />}
+                  </span>
+                ) : (
+                  <NavigateButton account={a} compact />
+                )}
               </div>
             ))}
           </div>
@@ -130,15 +262,28 @@ export function MapPage({ onStart, onOpenReport }: Props) {
       </div>
 
       <div className="map-wrap">
-        <AccountMap accounts={list} position={position} radiusKm={position && !searching ? radius : undefined} selectedId={selected?.id} onSelect={setSelected} />
+        <AccountMap
+          accounts={pins}
+          focusIds={listIds}
+          highlightIds={position && !searching ? highlight : undefined}
+          position={position}
+          radiusKm={position && !searching ? radius : undefined}
+          selectedId={planning ? undefined : selected?.id}
+          onSelect={planning ? toggleTour : setSelected}
+          tourIds={planning ? tourAccounts.map((a) => a.id) : undefined}
+          route={planning ? route?.path : null}
+        />
         <div className="map-float">
           <div className="input-icon">
             <SearchRegular />
             <TextInput type="search" placeholder="Firma oder Ort suchen" value={search} onChange={(e) => setSearch(e.target.value)} />
           </div>
           <Button variant="secondary" icon={<LocationRegular />} onClick={() => locate()} aria-label="Mein Standort" />
+          <Button variant={planning ? 'primary' : 'secondary'} icon={planning ? <CheckmarkRegular /> : <DirectionsRegular />} onClick={() => (planning ? setPlanning(false) : startPlanning())} aria-pressed={planning} aria-label={planning ? 'Tour fertig' : 'Tour planen'}>
+            {planning ? 'Tour fertig' : 'Tour planen'}
+          </Button>
         </div>
-        {selected && (
+        {selected && !planning && (
           <div className="selected-card">
             <div className="top">
               <Avatar name={selected.name} size={44} tone={selected.kind === 'interessent' ? 'orange' : 'navy'} />

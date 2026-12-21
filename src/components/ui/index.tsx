@@ -31,9 +31,9 @@ export function Button({ variant = 'secondary', size = 'md', icon, busy, pill, c
   );
 }
 
-export function LinkButton({ href, icon, children, variant = 'secondary', className, ...rest }: { href: string; icon?: ReactNode; children?: ReactNode; variant?: Variant; className?: string; 'aria-label'?: string }) {
+export function LinkButton({ href, icon, children, variant = 'secondary', size = 'md', className, ...rest }: { href: string; icon?: ReactNode; children?: ReactNode; variant?: Variant; size?: 'sm' | 'md' | 'lg'; className?: string; 'aria-label'?: string; target?: string; rel?: string }) {
   return (
-    <a href={href} className={cx('btn', `btn-${variant}`, 'btn-md', !children && 'btn-icon', className)} {...rest}>
+    <a href={href} className={cx('btn', `btn-${variant}`, `btn-${size}`, !children && 'btn-icon', className)} {...rest}>
       {icon}
       {children && <span>{children}</span>}
     </a>
