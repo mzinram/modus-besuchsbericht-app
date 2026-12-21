@@ -10,7 +10,10 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@azure/msal-browser": "^5.32.0",
     "@fluentui/react-icons": "^2.0.348",
+    "@microsoft/agents-activity": "^1.10.2",
+    "@microsoft/agents-copilotstudio-client": "^1.10.2",
     "@microsoft/power-apps": "^1.2.5",
     "idb-keyval": "^6.3.0",
     "leaflet": "^1.9.4",

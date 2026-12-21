@@ -5,6 +5,11 @@ import { appConfig, type CopilotAgentConfig } from '../config/appConfig';
 import { CopilotStudioConversation, type ChatMessage } from '../lib/directLine';
 import { askAgentViaConnector, connectorAvailable, toText } from '../lib/copilotConnector';
 import { ErrorBoundary } from './ErrorBoundary';
+import { redirectUri } from '../lib/authPopup';
+import type { AgentsSdkConversation, SdkAgentSettings } from '../lib/agentsSdk';
+
+/** Agents SDK + MSAL erst laden, wenn MOVI gebraucht wird (großes Paket) */
+const loadSdk = () => import('../lib/agentsSdk');
 import { DictationButton } from './DictationButton';
 import { useApp } from '../AppState';
 import { Button, Notice, Select, Sheet, Spinner, TextArea } from './ui';
@@ -27,7 +32,7 @@ interface Props {
 const agents: CopilotAgentConfig[] = appConfig.copilotAgents;
 
 export function CopilotPanel({ open, onClose, contextText, contextData, insertTargets }: Props) {
-  const { host, provider } = useApp();
+  const { host, provider, agentClientIds } = useApp();
   const [agentId, setAgentId] = useState<string | undefined>(agents[0]?.id);
   const agent = useMemo(() => agents.find((a) => a.id === agentId), [agentId]);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -39,11 +44,21 @@ export function CopilotPanel({ open, onClose, contextText, contextData, insertTa
   const convRef = useRef<CopilotStudioConversation | null>(null);
   /** Unterhaltungs-ID des Connectors, damit Rückfragen im selben Gespräch bleiben */
   const connectorConvRef = useRef<string | undefined>(undefined);
-  // Bevorzugt: Copilot-Studio-Connector (Anmeldung des Benutzers). Fallback: Direct Line.
-  const useConnector = !!agent?.connectorAgentName && host.inPowerApps && connectorAvailable();
-  const directLine = !useConnector && !!agent?.tokenEndpoint;
+  // Agents SDK (direkt, für Agents im „Microsoft Copilot harness“), sonst Copilot-Studio-Connector, sonst Direct Line
+  const sdkSettings = useMemo<SdkAgentSettings | undefined>(() => {
+    const cfg = agent?.agentsSdk;
+    const clientId = cfg?.clientId || (agent ? agentClientIds[agent.id] : undefined);
+    return cfg && clientId ? { environmentId: cfg.environmentId, schemaName: cfg.schemaName, tenantId: cfg.tenantId, clientId } : undefined;
+  }, [agent, agentClientIds]);
+  const useSdk = !!sdkSettings;
+  /** Agent braucht das SDK, aber die App-Registrierung ist noch nicht hinterlegt */
+  const sdkSetupNeeded = !!agent?.agentsSdk && !sdkSettings && provider.mode === 'dataverse';
+  const [signedIn, setSignedIn] = useState<boolean>();
+  const sdkConvRef = useRef<AgentsSdkConversation | null>(null);
+  const useConnector = !useSdk && !agent?.agentsSdk && !!agent?.connectorAgentName && host.inPowerApps && connectorAvailable();
+  const directLine = !useSdk && !useConnector && !!agent?.tokenEndpoint;
   /** Demo-Modus: simulierte Antworten, damit sich der Chat ohne Power Apps ausprobieren lässt */
-  const demoChat = provider.mode === 'demo' && !useConnector && !directLine;
+  const demoChat = provider.mode === 'demo' && !useSdk && !useConnector && !directLine;
   const contextDataRef = useRef(contextData);
   useEffect(() => { contextDataRef.current = contextData; }, [contextData]);
   const endRef = useRef<HTMLDivElement>(null);
@@ -55,7 +70,7 @@ export function CopilotPanel({ open, onClose, contextText, contextData, insertTa
 
   // Direct-Line-Unterhaltung aufbauen, sobald Panel offen und Agent mit Token-Endpoint gewählt
   useEffect(() => {
-    if (!open || !agent?.tokenEndpoint || useConnector) return;
+    if (!open || !directLine || !agent?.tokenEndpoint) return;
     const conv = new CopilotStudioConversation(agent.tokenEndpoint, (m) => setMessages((prev) => [...prev, m]));
     convRef.current = conv;
     void (async () => {
@@ -72,12 +87,37 @@ export function CopilotPanel({ open, onClose, contextText, contextData, insertTa
       }
     })();
     return () => conv.stop();
-  }, [open, agent, host.userName, useConnector]);
+  }, [open, agent, host.userName, directLine]);
 
   // Neues Gespräch, wenn Panel geöffnet oder Agent gewechselt wird
   useEffect(() => {
     connectorConvRef.current = undefined;
+    sdkConvRef.current = null;
   }, [open, agentId]);
+
+  // Agents SDK: prüfen, ob schon eine Anmeldung im Cache liegt (ohne Popup)
+  useEffect(() => {
+    if (!open || !sdkSettings) return;
+    let cancelled = false;
+    loadSdk()
+      .then(({ getAgentToken }) => getAgentToken(sdkSettings, false))
+      .then((t) => !cancelled && setSignedIn(!!t))
+      .catch(() => !cancelled && setSignedIn(false));
+    return () => { cancelled = true; };
+  }, [open, sdkSettings]);
+
+  /** Anmeldung im Popup – direkt aus dem Klick heraus, damit der Browser das Popup zulässt */
+  const signIn = async () => {
+    if (!sdkSettings) return;
+    setError(undefined);
+    try {
+      const { getAgentToken } = await loadSdk();
+      const t = await getAgentToken(sdkSettings, true);
+      setSignedIn(!!t);
+    } catch (e) {
+      setError(`Anmeldung fehlgeschlagen: ${(e as Error).message}`);
+    }
+  };
 
   // Nur den Chat-Bereich scrollen. scrollIntoView würde im Power-Apps-Player auch die
   // umgebende Seite verschieben – die App rutscht dann aus dem Bild (weißer Bildschirm).
@@ -102,6 +142,27 @@ export function CopilotPanel({ open, onClose, contextText, contextData, insertTa
           id: crypto.randomUUID(), from: 'bot', timestamp: new Date().toISOString(),
           text: `Demo-Antwort zu „${display}“:\n\n• Kunde zeigt Interesse an einer Erweiterung\n• Angebot bis Freitag zusenden\n• Folgetermin in vier Wochen vereinbaren`,
         }]);
+      } else if (useSdk) {
+        setThinking(true);
+        const { AgentsSdkConversation: Conv } = await loadSdk();
+        if (!sdkConvRef.current) sdkConvRef.current = new Conv(sdkSettings!);
+        let reply;
+        try {
+          reply = await sdkConvRef.current.ask(withContext(payload));
+        } catch (e) {
+          // Abgelaufenes Token o. Ä.: einmal mit neuer Unterhaltung wiederholen
+          if (!/40[13]/.test((e as Error).message)) throw e;
+          sdkConvRef.current = new Conv(sdkSettings!);
+          reply = await sdkConvRef.current.ask(withContext(payload));
+        }
+        setSignedIn(true);
+        setMessages((prev) => [
+          ...prev,
+          ...(reply.texts.length ? reply.texts : ['(Der Agent hat keine Antwort geliefert.)']).map((t, i, all) => ({
+            id: crypto.randomUUID(), from: 'bot' as const, text: t, timestamp: new Date().toISOString(),
+            suggestedActions: i === all.length - 1 && reply.suggestions.length ? reply.suggestions : undefined,
+          })),
+        ]);
       } else if (useConnector) {
         // Berichtskontext jedes Mal mitschicken: er kann sich seit der letzten Frage geändert haben
         setThinking(true);
@@ -130,7 +191,7 @@ export function CopilotPanel({ open, onClose, contextText, contextData, insertTa
   };
 
   const m365 = !!agent?.m365AgentId && m365Available;
-  const chatEnabled = useConnector || directLine || demoChat;
+  const chatEnabled = useSdk || useConnector || directLine || demoChat;
 
   return (
     <Sheet
@@ -154,13 +215,19 @@ export function CopilotPanel({ open, onClose, contextText, contextData, insertTa
         <BotSparkleRegular />
         <div><strong>{agent?.name ?? 'Kein Agent'}</strong><p>{agent?.description}</p></div>
       </div>
-      {!chatEnabled && !m365 && (
+      {!chatEnabled && !m365 && !sdkSetupNeeded && (
         <Notice tone="info">
           {agent?.connectorAgentName
             ? host.inPowerApps
               ? 'Der Copilot-Studio-Connector ist noch nicht als Datenquelle in der App hinzugefügt.'
               : 'Der Agent ist verbunden, sobald die App in Power Apps läuft. Im Demo-Modus ist er nicht erreichbar.'
             : 'Dieser Agent ist noch nicht verbunden. Bitte Agent-Name, Token-Endpoint oder M365-Agent-ID in src/config/appConfig.ts eintragen.'}
+        </Notice>
+      )}
+      {sdkSetupNeeded && <SdkSetupNotice agentName={agent!.name} variable={agent!.agentsSdk!.clientIdVariable} />}
+      {useSdk && signedIn === false && (
+        <Notice tone="info" title="Einmal bei MOVI anmelden" action={<Button variant="primary" onClick={signIn}>Anmelden</Button>}>
+          MOVI läuft mit Ihrem Microsoft-Konto. Es öffnet sich ein kleines Anmeldefenster; danach bleibt die Anmeldung gespeichert.
         </Notice>
       )}
       {error && <Notice tone="danger">{error}</Notice>}
@@ -172,7 +239,7 @@ export function CopilotPanel({ open, onClose, contextText, contextData, insertTa
             type="button"
             className="chip"
             disabled={!chatEnabled && !m365}
-            onClick={() => (useConnector || demoChat ? send(qp.label, qp.prompt) : directLine ? send(qp.label, withContext(qp.prompt)) : sendToM365(qp.prompt))}
+            onClick={() => (useSdk || useConnector || demoChat ? send(qp.label, qp.prompt) : directLine ? send(qp.label, withContext(qp.prompt)) : sendToM365(qp.prompt))}
           >
             {qp.label}
           </button>
@@ -213,11 +280,30 @@ export function CopilotPanel({ open, onClose, contextText, contextData, insertTa
               onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send(input); } }}
             />
             <DictationButton onText={(t) => setInput((p) => (p ? `${p} ${t}` : t))} />
-            <Button variant="primary" icon={<SendRegular />} disabled={useConnector || demoChat ? thinking : status !== 'ready'} onClick={() => send(input)} aria-label="Senden" />
+            <Button variant="primary" icon={<SendRegular />} disabled={useSdk || useConnector || demoChat ? thinking : status !== 'ready'} onClick={() => send(input)} aria-label="Senden" />
           </div>
         </>
       )}
       </ErrorBoundary>
     </Sheet>
+  );
+}
+
+/** Hinweis mit allem, was für die App-Registrierung gebraucht wird – inklusive der Redirect-URI dieser App */
+function SdkSetupNotice({ agentName, variable }: { agentName: string; variable?: string }) {
+  const uri = redirectUri();
+  const [copied, setCopied] = useState(false);
+  return (
+    <Notice
+      tone="warning"
+      title={`${agentName}: Anmeldung noch nicht eingerichtet`}
+      action={<Button size="sm" variant="secondary" onClick={() => { void navigator.clipboard?.writeText(uri).then(() => setCopied(true)); }}>{copied ? 'Kopiert' : 'URI kopieren'}</Button>}
+    >
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+        <span>Dieser Agent läuft im „Microsoft Copilot harness“ und wird direkt über das Agents SDK angesprochen. Dafür fehlt noch die Client-ID der App-Registrierung{variable ? ` (Umgebungsvariable ${variable})` : ''}.</span>
+        <span>Redirect-URI für die App-Registrierung (Plattform „Single-Page-Anwendung“):</span>
+        <code style={{ wordBreak: 'break-all', background: 'rgba(0,0,0,.05)', padding: '6px 8px', borderRadius: 6, userSelect: 'all' }}>{uri}</code>
+      </div>
+    </Notice>
   );
 }

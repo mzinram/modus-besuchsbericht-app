@@ -27,6 +27,8 @@ interface AppState {
   loadErrors: string[];
   /** Azure-Maps-Schlüssel (Umgebungsvariable oder .env.local), undefined = OpenStreetMap */
   mapKey?: string;
+  /** Client-IDs der Agents-SDK-Anmeldung je Agent (aus Umgebungsvariablen) */
+  agentClientIds: Record<string, string>;
   accounts: Account[];
   plannedVisits: PlannedVisit[];
   questionnaires: Questionnaire[];
@@ -60,6 +62,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string>();
   const [loadErrors, setLoadErrors] = useState<string[]>([]);
   const [mapKey, setMapKey] = useState<string | undefined>(buildTimeMapKey);
+  const [agentClientIds, setAgentClientIds] = useState<Record<string, string>>({});
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [plannedVisits, setPlannedVisits] = useState<PlannedVisit[]>([]);
   const [questionnaires, setQuestionnaires] = useState<Questionnaire[]>([]);
@@ -123,6 +126,14 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         p.getEnvironmentVariable(appConfig.map.azureMapsKeyVariable)
           .then((k) => { if (k) setMapKey(k); })
           .catch((e) => console.warn('[Besuchsbericht] Azure-Maps-Schlüssel nicht lesbar', e));
+        // Client-IDs für die Agent-Anmeldung (Agents SDK), falls als Umgebungsvariable gepflegt
+        for (const a of appConfig.copilotAgents) {
+          const v = a.agentsSdk?.clientIdVariable;
+          if (!v) continue;
+          p.getEnvironmentVariable(v)
+            .then((id) => { if (id) setAgentClientIds((prev) => ({ ...prev, [a.id]: id.trim() })); })
+            .catch(() => undefined);
+        }
       } catch (e) {
         setError((e as Error).message);
       } finally {
@@ -216,7 +227,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   }, [online]);
 
   const value: AppState = {
-    host, provider, loading, error, loadErrors, mapKey, accounts, plannedVisits, questionnaires, reports,
+    host, provider, loading, error, loadErrors, mapKey, agentClientIds, accounts, plannedVisits, questionnaires, reports,
     position, positionError, online, locate, accountById, createReport, openRemoteReport, saveReport, deleteReport, syncReport, syncAll,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

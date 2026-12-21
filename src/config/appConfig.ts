@@ -33,6 +33,20 @@ export interface CopilotAgentConfig {
    * (Power Apps SDK: sendPromptToCopilot({ agentId })).
    */
   m365AgentId?: string;
+  /**
+   * Direkter Aufruf über das Microsoft 365 Agents SDK (nötig für Agents im „Microsoft Copilot harness“,
+   * die der Connector nicht unterstützt). Anmeldung des Benutzers per MSAL (Popup) mit einer
+   * Entra-App-Registrierung (SPA, delegierte Berechtigung Power Platform API → CopilotStudio.Copilots.Invoke).
+   */
+  agentsSdk?: {
+    environmentId: string;
+    schemaName: string;
+    tenantId: string;
+    /** Client-ID der App-Registrierung; leer = aus der Umgebungsvariable clientIdVariable lesen */
+    clientId?: string;
+    /** Umgebungsvariable in MODUS Master mit der Client-ID (kein Geheimnis) */
+    clientIdVariable?: string;
+  };
   /** Vorgefertigte Prompts, die mit dem Berichtskontext gefüllt werden */
   quickPrompts: { label: string; prompt: string }[];
 }
@@ -164,6 +178,14 @@ export const appConfig = {
       description: 'Fasst Besuche zusammen, schlägt nächste Schritte vor, formuliert Follow-up-Mails und fragt fehlende Infos nach.',
       // Agent in MODUS Master (Umgebung 66b5f2af-c71f-e8df-a92c-7efc82da8e46)
       connectorAgentName: 'cr8cf_movi._twjJ1l',
+      // MOVI läuft im „Microsoft Copilot harness“ → Aufruf über das Agents SDK
+      agentsSdk: {
+        environmentId: '66b5f2af-c71f-e8df-a92c-7efc82da8e46',
+        schemaName: 'cr8cf_movi._twjJ1l',
+        tenantId: 'a5de6c8e-a0cc-437c-84c8-df39d877a94b',
+        clientId: import.meta.env.VITE_AGENT_MOVI_CLIENT_ID ?? '',
+        clientIdVariable: 'modus_MoviClientId',
+      },
       tokenEndpoint: import.meta.env.VITE_AGENT_MOVI_TOKEN_ENDPOINT ?? '',
       m365AgentId: import.meta.env.VITE_AGENT_MOVI_M365_ID ?? '',
       quickPrompts: [
