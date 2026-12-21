@@ -174,7 +174,8 @@ export const appConfig = {
 
   map: {
     /**
-     * Kachel-Server der Karte. Achtung: Die Domain muss in der CSP der Umgebung
+     * OpenStreetMap-Kacheln, genutzt solange kein Azure-Maps-Schlüssel gesetzt ist
+     * (VITE_AZURE_MAPS_KEY, siehe src/lib/mapTiles.ts). Achtung: Die Domain muss in der CSP der Umgebung
      * (Power Platform Admin Center → Datenschutz + Sicherheit → Content Security Policy → App)
      * unter img-src freigegeben werden.
      */

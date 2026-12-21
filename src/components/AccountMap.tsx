@@ -1,9 +1,10 @@
 import { useEffect } from 'react';
-import { MapContainer, Marker, Popup, TileLayer, Circle, useMap } from 'react-leaflet';
+import { MapContainer, Marker, Popup, TileLayer, Circle, LayersControl, LayerGroup, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import type { Account, GeoPosition } from '../domain/types';
 import { appConfig } from '../config/appConfig';
+import { tileLayers } from '../lib/mapTiles';
 
 const pin = (cls: string, label?: string) =>
   L.divIcon({
@@ -44,7 +45,20 @@ export function AccountMap({ accounts, position, radiusKm, selectedId, onSelect,
 
   return (
     <MapContainer center={appConfig.map.defaultCenter} zoom={appConfig.map.defaultZoom} className="map" zoomControl={false}>
-      <TileLayer url={appConfig.map.tileUrl} attribution={appConfig.map.attribution} />
+      {tileLayers.length > 1 ? (
+        <LayersControl position="bottomleft">
+          {tileLayers.map((l, i) => (
+            <LayersControl.BaseLayer key={l.id} name={l.name} checked={i === 0}>
+              <LayerGroup>
+                <TileLayer url={l.url} attribution={l.attribution} maxZoom={l.maxZoom} />
+                {l.overlayUrl && <TileLayer url={l.overlayUrl} maxZoom={l.maxZoom} />}
+              </LayerGroup>
+            </LayersControl.BaseLayer>
+          ))}
+        </LayersControl>
+      ) : (
+        <TileLayer url={tileLayers[0].url} attribution={tileLayers[0].attribution} maxZoom={tileLayers[0].maxZoom} />
+      )}
       <FitBounds points={points} />
       {position && (
         <>

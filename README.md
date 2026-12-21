@@ -94,9 +94,10 @@ Schritte 1–4 und 6 sind erledigt (21.12.2026). Die Datenquellen stehen in `pow
 5. **Lokal gegen Modus Master testen:** `npm run dev` und `pa app run`, dann die URL **Local Play** öffnen.
 6. ✅ **Copilot Studio Agent „MOVI. PLUS.“** (`cr8cf_movi._twjJ1l`) ist über den Copilot-Studio-Connector angebunden, mit einer vorhandenen Verbindung des Benutzers. Details stehen in [`docs/copilot-studio-agent.md`](docs/copilot-studio-agent.md).
 7. **Content Security Policy** (Power Platform Admin Center → Modus Master → Einstellungen → Datenschutz + Sicherheit → Content Security Policy → App):
-   - `img-src`: `https://tile.openstreetmap.org` (oder der Kachel-Server, z. B. Azure Maps)
+   - `img-src`: `https://atlas.microsoft.com` (Azure Maps) bzw. `https://eu.atlas.microsoft.com` bei `VITE_AZURE_MAPS_GEO=eu`; ohne Azure-Maps-Schlüssel `https://tile.openstreetmap.org`
    - `connect-src`: nur nötig, wenn statt des Connectors der Direct-Line-Fallback genutzt wird (Host des Token-Endpoints und der regionale Direct-Line-Host)
-8. **Veröffentlichen (gemeinsam):** `npm run build` und danach `pa app push`
+8. **Azure Maps als Karte:** Schlüssel des Azure-Maps-Kontos in `.env.local` als `VITE_AZURE_MAPS_KEY` eintragen (Vorlage: `.env.example`, die Datei wird nicht committet). Ohne Schlüssel nutzt die App OpenStreetMap. Die Karte bietet dann „Karte“ und „Satellit“ (mit Straßennamen), beschriftet auf Deutsch. Der Schlüssel wird beim Build in die App eingebettet, ist also für App-Nutzer sichtbar. Daher ein eigenes Azure-Maps-Konto nur für diese App verwenden und ein Kostenbudget mit Warnung setzen.
+9. **Veröffentlichen (gemeinsam):** `npm run build` und danach `pa app push`
 
 ## Hinweise
 
