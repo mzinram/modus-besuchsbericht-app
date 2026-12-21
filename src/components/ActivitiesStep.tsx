@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { itemKinds } from './itemKinds';
 import { SharePointOverlay } from './SharePointOverlay';
 import { looksLikeHtml, sanitizeHtml } from '../lib/safeHtml';
@@ -8,7 +8,7 @@ import {
   AddRegular, FolderOpenRegular, ChevronRightRegular,
 } from '@fluentui/react-icons';
 import { useApp } from '../AppState';
-import type { Account, CreatedCrmItem, CrmActivity, CrmUser, NewCrmItem, NewItemKind, VisitReport } from '../domain/types';
+import type { Account, CreatedCrmItem, CrmActivity, CrmUser, EmailHeader, NewCrmItem, NewItemKind, VisitReport } from '../domain/types';
 import { Badge, Button, EmptyState, Field, Notice, Segmented, Sheet, Spinner, TextArea, TextInput, cx } from './ui';
 
 const typeIcon = (type: string) =>
@@ -149,6 +149,7 @@ export function ActivitiesStep({ report, account, onChange }: Props) {
                 </button>
                 {open && (
                   <div className="act-body">
+                    {a.type === 'email' && <EmailHead emailId={a.id} subject={a.subject} />}
                     {a.description?.trim() ? (
                       looksLikeHtml(a.description) ? <div className="act-html" dangerouslySetInnerHTML={{ __html: sanitizeHtml(a.description) }} /> : <p>{a.description.trim()}</p>
                     ) : <p className="muted">Keine Beschreibung hinterlegt.</p>}
@@ -322,5 +323,36 @@ function OwnerPicker({ value, onChange }: { value?: CrmUser; onChange: (u?: CrmU
         )
       }
     </Field>
+  );
+}
+
+/** Kopfzeilen einer E-Mail (Von, An, Gesendet, Betreff) – wird beim Aufklappen nachgeladen */
+function EmailHead({ emailId, subject }: { emailId: string; subject: string }) {
+  const { provider } = useApp();
+  const [h, setH] = useState<EmailHeader | null>();
+  useEffect(() => {
+    let cancelled = false;
+    provider.getEmailHeader(emailId).then((r) => !cancelled && setH(r)).catch(() => !cancelled && setH(null));
+    return () => { cancelled = true; };
+  }, [provider, emailId]);
+  if (h === undefined) return <div className="mail-head"><Spinner size="sm" label="Lade Kopfzeilen…" /></div>;
+  const rows: [string, ReactNode][] = [
+    ['Von', h?.from ? <>{h.from}{h.fromAddress && <span className="muted"> &lt;{h.fromAddress}&gt;</span>}</> : '–'],
+    ['An', h?.to || '–'],
+    ['Gesendet', h?.sentAt ? fmtDate(h.sentAt, true) : '–'],
+    ['Betreff', subject],
+  ];
+  return (
+    <div className="mail-head">
+      <dl>
+        {rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+      </dl>
+      {h && (h.direction || !!h.attachments) && (
+        <div className="mail-tags">
+          {h.direction && <Badge tone={h.direction === 'eingehend' ? 'info' : 'brand'}>{h.direction === 'eingehend' ? 'Eingehend' : 'Ausgehend'}</Badge>}
+          {!!h.attachments && <Badge>{h.attachments} Anhang{h.attachments > 1 ? 'e' : ''}</Badge>}
+        </div>
+      )}
+    </div>
   );
 }

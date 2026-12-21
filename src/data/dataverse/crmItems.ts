@@ -6,7 +6,7 @@
  */
 import { getClient, type IOperationResult } from '@microsoft/power-apps/data';
 import { dataSourcesInfo } from './dataSourcesInfo';
-import type { CreatedCrmItem, CrmActivity, CrmUser, NewCrmItem } from '../../domain/types';
+import type { CreatedCrmItem, CrmActivity, CrmUser, EmailHeader, NewCrmItem } from '../../domain/types';
 
 type Row = Record<string, unknown>;
 const client = () => getClient(dataSourcesInfo);
@@ -41,6 +41,24 @@ export async function getActivities(accountId: string): Promise<CrmActivity[]> {
     state: stateOf(r.statecode),
     description: str(r.description),
   }));
+}
+
+export async function getEmailHeader(emailId: string): Promise<EmailHeader> {
+  const r = await unwrap(
+    client().retrieveRecordAsync<Row>('emails', emailId, {
+      select: ['sender', 'torecipients', 'senton', 'actualend', 'createdon', 'directioncode', 'attachmentcount', '_emailsender_value'],
+    }),
+  );
+  const fromName = str(r[`_emailsender_value${FORMATTED}`]);
+  const fromAddress = str(r.sender);
+  return {
+    from: fromName ?? fromAddress,
+    fromAddress: fromName && fromAddress && fromName !== fromAddress ? fromAddress : undefined,
+    to: str(r.torecipients)?.split(';').map((x) => x.trim()).filter((x, i, a) => x && a.indexOf(x) === i).join('; '),
+    sentAt: str(r.senton) ?? str(r.actualend) ?? str(r.createdon),
+    direction: r.directioncode === true ? 'ausgehend' : r.directioncode === false ? 'eingehend' : undefined,
+    attachments: typeof r.attachmentcount === 'number' ? r.attachmentcount : undefined,
+  };
 }
 
 export async function searchUsers(query: string): Promise<CrmUser[]> {

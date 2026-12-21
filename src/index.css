@@ -769,3 +769,13 @@ input[type="range"] { width: 100%; accent-color: var(--navy); }
   .sp-window { border-radius: 0; height: 100%; }
   .sp-head .btn-secondary span, .sp-foot { display: none; }
 }
+
+/* E-Mail-Kopfzeilen */
+.mail-head { margin: 0 0 10px; padding: 10px 12px; border-radius: 10px; background: #f4f6f9; border: 1px solid var(--border); display: flex; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
+.mail-head dl { margin: 0; display: grid; gap: 3px; flex: 1; min-width: 220px; font-size: 13px; }
+.mail-head dl > div { display: grid; grid-template-columns: 78px 1fr; gap: 8px; }
+.mail-head dt { color: var(--muted); font-weight: 600; }
+.mail-head dd { margin: 0; overflow-wrap: anywhere; color: var(--ink-2, #1f2937); }
+.mail-tags { display: flex; gap: 6px; flex-wrap: wrap; }
+.sp-foot.sp-blocked { color: #8a4b00; background: var(--orange-soft); }
+@media (max-width: 640px) { .sp-foot.sp-blocked { display: block; } }

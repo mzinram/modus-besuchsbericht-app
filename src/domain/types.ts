@@ -143,6 +143,16 @@ export interface CrmActivity {
   description?: string;
 }
 
+/** Kopfzeilen einer E-Mail-Aktivität */
+export interface EmailHeader {
+  from?: string;
+  fromAddress?: string;
+  to?: string;
+  sentAt?: string;
+  direction?: 'eingehend' | 'ausgehend';
+  attachments?: number;
+}
+
 export interface CrmUser {
   id: string;
   name: string;

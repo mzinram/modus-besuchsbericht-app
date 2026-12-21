@@ -4,7 +4,7 @@ import type { Account, AnswerValue, Contact, PlannedVisit, Question, Questionnai
 import { appConfig } from '../../config/appConfig';
 import { boundingBox } from '../../lib/geo';
 import { dataSourcesInfo } from './dataSourcesInfo';
-import { createCrmItem, getActivities, searchUsers } from './crmItems';
+import { createCrmItem, getActivities, getEmailHeader, searchUsers } from './crmItems';
 import { getSharePointUrl } from './sharePoint';
 
 type Row = Record<string, unknown>;
@@ -268,6 +268,7 @@ export const dataverseProvider: DataProvider = {
   getActivities,
   searchUsers,
   createCrmItem,
+  getEmailHeader,
   getSharePointUrl,
 
   /** Aktueller Wert hat Vorrang vor dem Standardwert der Definition */

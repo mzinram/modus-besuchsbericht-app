@@ -107,6 +107,11 @@
           "entitySetName": "bsw_configurations",
           "logicalName": "bsw_configuration",
           "isHidden": false
+        },
+        "e_mail_nachrichten": {
+          "entitySetName": "emails",
+          "logicalName": "email",
+          "isHidden": false
         }
       },
       "environmentVariableName": ""

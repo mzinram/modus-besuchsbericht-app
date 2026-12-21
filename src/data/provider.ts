@@ -1,4 +1,4 @@
-import type { Account, Contact, CreatedCrmItem, CrmActivity, CrmUser, NewCrmItem, PlannedVisit, Questionnaire, RemoteReportSummary, VisitReport } from '../domain/types';
+import type { Account, Contact, CreatedCrmItem, CrmActivity, CrmUser, NewCrmItem, PlannedVisit, Questionnaire, RemoteReportSummary, VisitReport, EmailHeader } from '../domain/types';
 
 export interface SubmitResult {
   remoteId: string;
@@ -35,6 +35,8 @@ export interface DataProvider {
   getActivities(accountId: string): Promise<CrmActivity[]>;
   /** Aktive Benutzer suchen (für „Zuständig“) */
   searchUsers(query: string): Promise<CrmUser[]>;
+  /** Absender, Empfänger, Versandzeit einer E-Mail */
+  getEmailHeader(emailId: string): Promise<EmailHeader>;
   /** Legt Aufgabe, Telefonat, Termin, Verkaufschance, Lead oder Kontakt an */
   createCrmItem(item: NewCrmItem): Promise<CreatedCrmItem>;
   /** SharePoint-Ablage der Firma (wie das iFrame im CRM-Formular) */

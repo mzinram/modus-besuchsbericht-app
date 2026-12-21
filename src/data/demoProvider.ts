@@ -16,6 +16,10 @@ export const demoProvider: DataProvider = {
   async getSharePointUrl() {
     return 'https://moduspresales.sharepoint.com/sites/M365BusinessFiles/Customers/D00380';
   },
+  async getEmailHeader() {
+    await delay();
+    return { from: 'Matthias Zinram', fromAddress: 'm.zinram@modusconsult.de', to: 'mueller@bergisch-kunststoff.de; innendienst@modusconsult.de', sentAt: daysAgo(40), direction: 'ausgehend' as const, attachments: 2 };
+  },
   async getActivities() {
     await delay();
     return [
