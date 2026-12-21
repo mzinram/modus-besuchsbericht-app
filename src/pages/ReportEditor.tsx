@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowLeftRegular, BotSparkleRegular, DeleteRegular, ClipboardTaskListLtrRegular,
+  ArrowLeftRegular, BotSparkleRegular, BuildingRegular, DeleteRegular, ClipboardTaskListLtrRegular,
   PersonWalkingRegular, SearchRegular, CallRegular, EditRegular, InfoRegular, CheckmarkRegular, ArrowRightRegular,
   SendRegular, SaveRegular, LightbulbFilamentRegular, SparkleRegular, CloudCheckmarkRegular, ChevronRightRegular,
 } from '@fluentui/react-icons';
@@ -8,6 +8,7 @@ import { useApp } from '../AppState';
 import type { Account, AnswerValue, Contact, CrmActivity, VisitMode, VisitReport } from '../domain/types';
 import { QuestionField } from '../components/QuestionField';
 import { CheckInBar } from '../components/CheckInBar';
+import { CustomerOverlay } from '../components/CustomerOverlay';
 import { ActivitiesStep } from '../components/ActivitiesStep';
 import { itemKinds } from '../components/itemKinds';
 import { clock } from '../lib/checkIn';
@@ -76,6 +77,17 @@ const plain = (html?: string, max = 400) => {
   return c.length > max ? `${c.slice(0, max)}…` : c;
 };
 
+/** MOVI aus der Kundenübersicht heraus */
+const customerSituation = {
+  title: 'Kunde im Überblick', hint: 'MOVI kennt Stammdaten, Chancen, Tickets, Kontakte und Aktivitäten',
+  prompts: [
+    { label: 'Gesamtzusammenfassung des Kunden', description: 'Alles Wichtige auf einen Blick', prompt: 'Erstelle eine Gesamtzusammenfassung dieses Kunden: Wer ist der Kunde, wie ist die Geschäftsbeziehung, was läuft gerade (Verkaufschancen, Tickets, Aktivitäten), und was ist für meinen Besuch wichtig?' },
+    { label: 'Chancen und Risiken', description: 'Wo liegt Potenzial, wo hakt es?', prompt: 'Welche Chancen (Up- und Cross-Selling) und welche Risiken (z. B. offene Tickets, verlorene Chancen, lange kein Kontakt) siehst du bei diesem Kunden? Bitte kurz begründen.' },
+    { label: 'Gesprächsaufhänger', description: 'Womit ich ins Gespräch einsteige', prompt: 'Nenne mir 3–5 konkrete Gesprächsaufhänger für meinen Besuch bei diesem Kunden auf Basis der aktuellen Chancen, Tickets und Aktivitäten.' },
+    { label: 'Service-Lage', description: 'Was ist im Service los?', prompt: 'Fasse die Service-Situation dieses Kunden zusammen: aktive Tickets, Prioritäten, wiederkehrende Themen – und was ich im Gespräch dazu sagen sollte.' },
+  ] as SituationPrompt[],
+};
+
 const statusInfo: Record<VisitReport['status'], { label: string; tone: Tone }> = {
   entwurf: { label: 'Entwurf', tone: 'neutral' },
   bereit: { label: 'Wartet auf Netz', tone: 'warning' },
@@ -97,6 +109,10 @@ export function ReportEditor({ reportId, onBack, onNew }: Props) {
   const [showErrors, setShowErrors] = useState(false);
   const [copilotOpen, setCopilotOpen] = useState(false);
   const [moviPrompt, setMoviPrompt] = useState<SituationPrompt>();
+  const [showCustomer, setShowCustomer] = useState(false);
+  /** Kundenübersicht als MOVI-Kontext (nur für den aktuell gewählten Kunden) */
+  const [customerCtx, setCustomerCtx] = useState<{ accountId?: string; text: string }>();
+  const [moviMode, setMoviMode] = useState<'step' | 'customer'>('step');
   const [loadedActivities, setLoadedActivities] = useState<{ accountId?: string; list: CrmActivity[] }>();
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -173,8 +189,9 @@ export function ReportEditor({ reportId, onBack, onNew }: Props) {
         : []),
       ...(report.createdItems ?? []).map((c) => `Im CRM angelegt: ${itemKinds[c.kind].label} „${c.title}“${c.ownerName ? ` für ${c.ownerName}` : ''}`),
     ];
-    return lines.filter(Boolean).join('\n');
-  }, [report, account, questionnaire, questions, customerActivities]);
+    const ctx = customerCtx?.accountId === report.accountId ? customerCtx?.text : undefined;
+    return [...lines, ctx ? `\n${ctx}` : null].filter(Boolean).join('\n');
+  }, [report, account, questionnaire, questions, customerActivities, customerCtx]);
 
   if (!report) {
     return (
@@ -272,7 +289,14 @@ export function ReportEditor({ reportId, onBack, onNew }: Props) {
 
       <div className="editor-head">
         <div>
-          <h1>{report.accountName || (report.mode === 'spontaneous' ? 'Neuer Spontanbesuch' : 'Neuer Besuch')}</h1>
+          {report.accountId ? (
+            <button type="button" className="customer-link" onClick={() => setShowCustomer(true)} title="Kunde im Überblick">
+              <h1>{report.accountName}</h1>
+              <span className="customer-link-hint"><BuildingRegular /> Kunde im Überblick</span>
+            </button>
+          ) : (
+            <h1>{report.mode === 'spontaneous' ? 'Neuer Spontanbesuch' : 'Neuer Besuch'}</h1>
+          )}
           <div className="sub">
             <Badge tone={status.tone} dot>{status.label}</Badge>
             <Badge tone={report.mode === 'spontaneous' ? 'warning' : 'brand'}>{report.mode === 'spontaneous' ? 'Spontanbesuch' : 'Mit Fragebogen'}</Badge>
@@ -457,7 +481,9 @@ export function ReportEditor({ reportId, onBack, onNew }: Props) {
           <div className="aside-card">
             <div className="aside-head">
               <small>Ihr Besuch</small>
-              <strong>{report.accountName || 'Kunde noch offen'}</strong>
+              {report.accountId
+                ? <button type="button" className="aside-customer" onClick={() => setShowCustomer(true)}>{report.accountName} <ChevronRightRegular /></button>
+                : <strong>Kunde noch offen</strong>}
               <span>{date.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })} · {timeValue} Uhr</span>
             </div>
             <div className="aside-list">
@@ -505,9 +531,9 @@ export function ReportEditor({ reportId, onBack, onNew }: Props) {
 
       <CopilotPanel
         open={copilotOpen}
-        onClose={() => { setCopilotOpen(false); setMoviPrompt(undefined); }}
+        onClose={() => { setCopilotOpen(false); setMoviPrompt(undefined); setMoviMode('step'); }}
         contextText={contextText}
-        situation={stepSituations[step]}
+        situation={moviMode === 'customer' ? customerSituation : stepSituations[step]}
         pendingPrompt={moviPrompt}
         onPendingHandled={clearMoviPrompt}
         contextLabel={[report.accountName || 'Neuer Besuch', report.subject].filter(Boolean).join(' – ')}
@@ -531,6 +557,20 @@ export function ReportEditor({ reportId, onBack, onNew }: Props) {
           { label: 'In nächste Schritte', apply: (t) => update({ nextSteps: (report.nextSteps ? `${report.nextSteps}\n${t}` : t).slice(0, LIMIT.nextSteps) }) },
         ]}
       />
+
+      {showCustomer && report.accountId && (
+        <CustomerOverlay
+          accountId={report.accountId}
+          accountName={report.accountName}
+          onClose={() => setShowCustomer(false)}
+          onAskMovi={(text) => {
+            setCustomerCtx({ accountId: report.accountId, text });
+            setMoviMode('customer');
+            setMoviPrompt(customerSituation.prompts[0]);
+            setCopilotOpen(true);
+          }}
+        />
+      )}
 
       <Dialog
         open={confirmDelete}

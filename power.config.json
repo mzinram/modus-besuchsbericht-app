@@ -112,6 +112,11 @@
           "entitySetName": "emails",
           "logicalName": "email",
           "isHidden": false
+        },
+        "anfragen": {
+          "entitySetName": "incidents",
+          "logicalName": "incident",
+          "isHidden": false
         }
       },
       "environmentVariableName": ""

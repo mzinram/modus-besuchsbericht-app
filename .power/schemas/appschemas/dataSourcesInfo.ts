@@ -68,6 +68,13 @@ export const dataSourcesInfo = {
     "dataSourceType": "Dataverse",
     "apis": {}
   },
+  "incidents": {
+    "tableId": "",
+    "version": "",
+    "primaryKey": "incidentid",
+    "dataSourceType": "Dataverse",
+    "apis": {}
+  },
   "leads": {
     "tableId": "",
     "version": "",

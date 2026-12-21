@@ -143,6 +143,64 @@ export interface CrmActivity {
   description?: string;
 }
 
+/** Kundenübersicht (360°) für das Overlay im Bericht */
+export interface CustomerProfile {
+  accountNumber?: string;
+  address?: string;
+  phone?: string;
+  email?: string;
+  website?: string;
+  industry?: string;
+  customerType?: string;
+  category?: string;
+  revenue?: string;
+  employees?: number;
+  owner?: string;
+  primaryContact?: string;
+  parent?: string;
+  description?: string;
+}
+
+export interface CrmOpportunity {
+  id: string;
+  name: string;
+  state: 'offen' | 'gewonnen' | 'verloren';
+  status?: string;
+  value?: number;
+  valueLabel?: string;
+  closeDate?: string;
+  probability?: number;
+  stage?: string;
+  owner?: string;
+}
+
+export interface CrmTicket {
+  id: string;
+  title: string;
+  number?: string;
+  state: 'aktiv' | 'gelöst' | 'abgebrochen';
+  status?: string;
+  priority?: string;
+  createdOn?: string;
+  owner?: string;
+}
+
+export interface CustomerVisit {
+  id: string;
+  subject: string;
+  date?: string;
+  contactName?: string;
+}
+
+export interface CustomerOverview {
+  profile: CustomerProfile;
+  opportunities: CrmOpportunity[];
+  tickets: CrmTicket[];
+  visits: CustomerVisit[];
+  /** Teilbereiche, die nicht geladen werden konnten (z. B. fehlende Rechte) */
+  errors: string[];
+}
+
 /** Kopfzeilen einer E-Mail-Aktivität */
 export interface EmailHeader {
   from?: string;

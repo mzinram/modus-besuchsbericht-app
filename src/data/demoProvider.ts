@@ -13,6 +13,23 @@ const daysAgo = (d: number) => new Date(Date.now() - d * 86400000).toISOString()
 
 export const demoProvider: DataProvider = {
   mode: 'demo',
+  async getCustomerOverview() {
+    await delay();
+    return {
+      profile: { accountNumber: 'D00380', address: 'Industriestr. 12, 51429 Bergisch Gladbach', phone: '+49 2204 123450', email: 'info@bergisch-kunststoff.de', website: 'www.bergisch-kunststoff.de', industry: 'Kunststoffverarbeitung', customerType: 'Kunde', category: 'A-Kunde', revenue: '42.000.000,00 €', employees: 180, owner: 'Matthias Zinram', primaryContact: 'Thomas Müller', description: 'Langjähriger Kunde, ERP und CRM im Einsatz, Interesse an Customer Service.' },
+      opportunities: [
+        { id: 'o1', name: 'Erweiterung Customer Service', state: 'offen' as const, valueLabel: '48.000,00 €', value: 48000, closeDate: daysAgo(-40), probability: 60, stage: 'Angebot', owner: 'Matthias Zinram' },
+        { id: 'o2', name: 'Lizenzen Sales Pro', state: 'gewonnen' as const, valueLabel: '12.500,00 €', value: 12500, closeDate: daysAgo(90), owner: 'Matthias Zinram' },
+        { id: 'o3', name: 'Field Service Pilot', state: 'verloren' as const, valueLabel: '30.000,00 €', value: 30000, closeDate: daysAgo(200) },
+      ],
+      tickets: [
+        { id: 't1', title: 'Fehler beim Rechnungsdruck', number: 'CAS-01234', state: 'aktiv' as const, status: 'In Bearbeitung', priority: 'Hoch', createdOn: daysAgo(3), owner: 'Clara Service' },
+        { id: 't2', title: 'Benutzer anlegen', number: 'CAS-01198', state: 'gelöst' as const, status: 'Problem gelöst', priority: 'Normal', createdOn: daysAgo(25), owner: 'Clara Service' },
+      ],
+      visits: [{ id: 'v1', subject: 'Jahresgespräch 2026', date: daysAgo(20), contactName: 'Thomas Müller' }],
+      errors: [],
+    };
+  },
   async getSharePointUrl() {
     return 'https://moduspresales.sharepoint.com/sites/M365BusinessFiles/Customers/D00380';
   },

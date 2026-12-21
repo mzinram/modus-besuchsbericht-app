@@ -6,6 +6,7 @@ import { boundingBox } from '../../lib/geo';
 import { dataSourcesInfo } from './dataSourcesInfo';
 import { createCrmItem, getActivities, getEmailHeader, searchUsers } from './crmItems';
 import { getSharePointUrl } from './sharePoint';
+import { getCustomerOverview } from './customer360';
 
 type Row = Record<string, unknown>;
 
@@ -270,6 +271,7 @@ export const dataverseProvider: DataProvider = {
   createCrmItem,
   getEmailHeader,
   getSharePointUrl,
+  getCustomerOverview,
 
   /** Aktueller Wert hat Vorrang vor dem Standardwert der Definition */
   async getEnvironmentVariable(schemaName) {
