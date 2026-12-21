@@ -156,7 +156,7 @@ export const appConfig = {
   copilotAgents: [
     {
       id: 'movi',
-      name: 'Movi – Besuchsassistent',
+      name: 'MOVI. PLUS.',
       description: 'Fasst Besuche zusammen, schlägt nächste Schritte vor, formuliert Follow-up-Mails und fragt fehlende Infos nach.',
       // Agent in MODUS Master (Umgebung 66b5f2af-c71f-e8df-a92c-7efc82da8e46)
       connectorAgentName: 'cr8cf_movi._twjJ1l',

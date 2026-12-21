@@ -168,7 +168,7 @@ export function CopilotPanel({ open, onClose, contextText, contextData, onInsert
                   )}
                 </div>
               ))}
-              {thinking && <Spinner size="tiny" label="Movi denkt nach…" labelPosition="after" />}
+              {thinking && <Spinner size="tiny" label="MOVI denkt nach…" labelPosition="after" />}
               <div ref={endRef} />
             </div>
             <div className="chat-input">

@@ -20,7 +20,7 @@ pa app add data-source --connector "shared_microsoftcopilotstudio" --connection-
 
 Danach prüfen, ob der Name der Datenquelle in `.power/schemas/appschemas/dataSourcesInfo.ts` zu `appConfig.dataverse.copilotStudio.dataSource` (`microsoftcopilotstudio`) passt, und ob die Parameter des generierten `ExecuteCopilotAsyncV2` (`message`, `notificationUrl`, `agentName`) zum Adapter passen.
 
-**Voraussetzungen im Agent:** Movi muss **veröffentlicht** sein, und die Benutzer müssen den Agent verwenden dürfen (geteilt oder Mitglied der berechtigten Gruppe).
+**Stand in MODUS Master (geprüft am 21.12.2026):** Der Agent heißt „MOVI. PLUS.“, ist aktiv, wurde am 21.12.2026 veröffentlicht, nutzt die integrierte Microsoft-Authentifizierung, und der Zugriff läuft über **Gruppenmitgliedschaft**. Alle Vertriebsmitarbeiter, die die App nutzen, müssen daher Mitglied dieser Gruppe sein.
 
 **Hinweis:** Ein Connector-Aufruf ist zustandslos. Die App schickt den Berichtskontext deshalb bei jeder Nachricht mit, inklusive der KI-Anweisung des Fragebogens.
 
