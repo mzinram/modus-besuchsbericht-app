@@ -23,7 +23,8 @@ Die App unterstützt beide Wege. Pro Agent kann einer oder beide konfiguriert we
    - Sprache: **Deutsch**
    - Beschreibung: *Unterstützt Außendienstmitarbeiter bei Besuchsberichten: Zusammenfassungen, nächste Schritte, Follow-up-Mails, Rückfragen zu fehlenden Informationen.*
 3. **Anweisungen** (Instructions): siehe Abschnitt 3.
-4. **Wissen**: Dataverse-Tabellen `Firma (account)`, `M365-Visit Report` und ggf. Produktkatalog/Preislisten hinzufügen.
+4. **Wissen**: Dataverse-Tabellen `Firma (account)`, `M365-Visit Report (m365_visitreport)`, `Besuchsantwort (modus_besuchsantwort)` und ggf. Produktkatalog/Preislisten hinzufügen.
+   Jeder Fragebogen hat eine eigene **KI-Anweisung** (`modus_kiinstruktion`, z. B. BANT-Bewertung beim Erstgespräch). Die App gibt sie im Kontext als `aiInstruction` bzw. „Hinweis für die Auswertung“ mit.
 5. **Einstellungen → Sicherheit → Authentifizierung**: *Authenticate with Microsoft* für Weg A.
 6. **Kanäle**:
    - Weg A: **Microsoft 365 Copilot / Teams** veröffentlichen und die Agent-ID notieren.

@@ -48,7 +48,7 @@ export function MapPage({ onOpenReport }: Props) {
 
   const startVisit = async (a: Account) => {
     const existing = reports.find((r) => r.accountId === a.id && r.status === 'entwurf');
-    const r = existing ?? (await createReport(a, `Spontanbesuch ${a.name}`));
+    const r = existing ?? (await createReport(a, `Spontanbesuch ${a.name}`, { reason: 4, questionnaireName: 'Spontantermin' }));
     onOpenReport(r.id);
   };
 

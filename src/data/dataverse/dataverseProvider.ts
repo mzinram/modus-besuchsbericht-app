@@ -1,6 +1,6 @@
 import { getClient, type IOperationResult } from '@microsoft/power-apps/data';
 import type { DataProvider } from '../provider';
-import type { Account, Question, QuestionType, Questionnaire, VisitReport } from '../../domain/types';
+import type { Account, AnswerValue, PlannedVisit, Question, Questionnaire, VisitReport } from '../../domain/types';
 import { appConfig } from '../../config/appConfig';
 import { boundingBox } from '../../lib/geo';
 import { dataSourcesInfo } from './dataSourcesInfo';
@@ -9,6 +9,8 @@ type Row = Record<string, unknown>;
 
 const cfg = appConfig.dataverse;
 const client = () => getClient(dataSourcesInfo);
+const FORMATTED = '@OData.Community.Display.V1.FormattedValue';
+const LOOKUP_TYPE = '@Microsoft.Dynamics.CRM.lookuplogicalname';
 
 async function unwrap<T>(p: Promise<IOperationResult<T>>): Promise<T> {
   const res = await p;
@@ -20,7 +22,8 @@ async function unwrap<T>(p: Promise<IOperationResult<T>>): Promise<T> {
 }
 
 const num = (v: unknown) => (typeof v === 'number' ? v : v == null || v === '' ? undefined : Number(v));
-const str = (v: unknown) => (v == null ? undefined : String(v));
+const str = (v: unknown) => (v == null || v === '' ? undefined : String(v));
+const bind = (entitySet: string, id: string) => `/${entitySet}(${id})`;
 
 function toAccount(r: Row): Account {
   const a = cfg.accounts;
@@ -33,7 +36,7 @@ function toAccount(r: Row): Account {
     latitude: num(r[a.latitude]),
     longitude: num(r[a.longitude]),
     phone: str(r[a.phone]),
-    industry: str(r[`${a.industry}@OData.Community.Display.V1.FormattedValue`] ?? r[a.industry]),
+    industry: str(r[`${a.industry}${FORMATTED}`] ?? r[a.industry]),
     kind: 'kunde',
   };
 }
@@ -42,20 +45,12 @@ const accountSelect = Object.entries(cfg.accounts)
   .filter(([k]) => k !== 'dataSource')
   .map(([, v]) => v);
 
-/**
- * TODO (Modus Master): Optionswerte des Fragetyp-Auswahlfelds abgleichen.
- * Fallback: der formatierte Text des Optionssatzes wird interpretiert.
- */
-function toQuestionType(raw: unknown, formatted?: unknown): QuestionType {
-  const s = String(formatted ?? raw ?? '').toLowerCase();
-  if (s.includes('mehrfach') || s.includes('multi')) return 'multichoice';
-  if (s.includes('auswahl') || s.includes('choice')) return 'choice';
-  if (s.includes('ja') || s.includes('yes') || s.includes('bool')) return 'yesno';
-  if (s.includes('zahl') || s.includes('number')) return 'number';
-  if (s.includes('bewert') || s.includes('rating')) return 'rating';
-  if (s.includes('datum') || s.includes('date')) return 'date';
-  if (s.includes('lang') || s.includes('memo')) return 'longtext';
-  return 'text';
+/** Antwortwert der App → Text in modus_antwort */
+function answerToText(q: Question | undefined, v: AnswerValue): string {
+  if (Array.isArray(v)) return v.join('; ');
+  if (typeof v === 'boolean') return v ? 'Ja' : 'Nein';
+  if (q?.type === 'rating' && typeof v === 'number') return `${v} von 5`;
+  return String(v);
 }
 
 export const dataverseProvider: DataProvider = {
@@ -67,7 +62,7 @@ export const dataverseProvider: DataProvider = {
         select: accountSelect,
         filter: 'statecode eq 0',
         orderBy: [`${cfg.accounts.name} asc`],
-        top: 500,
+        top: 1000,
       }),
     );
     return rows.map(toAccount);
@@ -88,19 +83,44 @@ export const dataverseProvider: DataProvider = {
     return rows.map(toAccount);
   },
 
+  /** Heutige Termine (appointments), deren "Bezug" eine Firma ist */
   async getPlannedVisits() {
-    // TODO: Termine (appointments) des angemeldeten Benutzers für heute laden.
-    return [];
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    const end = new Date(start);
+    end.setDate(end.getDate() + 1);
+    const rows = await unwrap(
+      client().retrieveMultipleRecordsAsync<Row>(cfg.appointments.dataSource, {
+        select: ['activityid', 'subject', 'scheduledstart', '_regardingobjectid_value'],
+        filter: `scheduledstart ge ${start.toISOString()} and scheduledstart lt ${end.toISOString()} and statecode ne 2`,
+        orderBy: ['scheduledstart asc'],
+        top: 50,
+      }),
+    );
+    return rows
+      .filter((r) => r[`_regardingobjectid_value${LOOKUP_TYPE}`] === 'account')
+      .map<PlannedVisit>((r) => ({
+        id: String(r.activityid),
+        accountId: String(r._regardingobjectid_value),
+        start: String(r.scheduledstart),
+        subject: String(r.subject ?? ''),
+      }));
   },
 
   async getQuestionnaires() {
     const q = cfg.questionnaire;
     const f = cfg.question;
     const [qRows, fRows] = await Promise.all([
-      unwrap(client().retrieveMultipleRecordsAsync<Row>(q.dataSource, { select: [q.id, q.name], filter: 'statecode eq 0' })),
+      unwrap(
+        client().retrieveMultipleRecordsAsync<Row>(q.dataSource, {
+          select: [q.id, q.name, q.description, q.aiInstruction],
+          filter: 'statecode eq 0',
+          orderBy: [`${q.name} asc`],
+        }),
+      ),
       unwrap(
         client().retrieveMultipleRecordsAsync<Row>(f.dataSource, {
-          select: [f.id, f.text, f.type, f.options, f.required, f.order, f.questionnaire],
+          select: [f.id, f.text, f.type, f.options, f.required, f.order, f.helpText, f.questionnaire],
           filter: 'statecode eq 0',
           orderBy: [`${f.order} asc`],
         }),
@@ -113,52 +133,95 @@ export const dataverseProvider: DataProvider = {
         .map<Question>((fr, i) => ({
           id: String(fr[f.id]),
           text: String(fr[f.text] ?? ''),
-          type: toQuestionType(fr[f.type], fr[`${f.type}@OData.Community.Display.V1.FormattedValue`]),
+          type: cfg.questionTypes[num(fr[f.type]) ?? -1] ?? 'longtext',
           options: str(fr[f.options])?.split(/[;\n]/).map((o) => o.trim()).filter(Boolean),
           required: Boolean(fr[f.required]),
           order: num(fr[f.order]) ?? i,
+          helpText: str(fr[f.helpText]),
         }));
-      return { id: qid, name: String(qr[q.name] ?? ''), questions };
+      return {
+        id: qid,
+        name: String(qr[q.name] ?? ''),
+        description: str(qr[q.description]),
+        aiInstruction: str(qr[q.aiInstruction]),
+        questions,
+      };
     });
   },
 
   async submitReport(report: VisitReport) {
     const v = cfg.visitReport;
     const ans = cfg.answer;
+
     const record: Row = {
       [v.subject]: report.subject,
       [v.visitDate]: report.visitDate,
-      [v.summary]: report.notes,
-      [`${v.account}@odata.bind`]: `/${v.accountEntitySet}(${report.accountId})`,
+      [v.notes]: report.notes,
+      [`${v.accountNav}@odata.bind`]: bind(v.accountEntitySet, report.accountId),
     };
-    const created = report.remoteId
-      ? await unwrap(client().updateRecordAsync<Row, Row>(v.dataSource, report.remoteId, record))
-      : await unwrap(client().createRecordAsync<Row, Row>(v.dataSource, record));
-    const remoteId = report.remoteId ?? String(created[v.id]);
-
-    // Antworten je Frage
-    for (const [questionId, value] of Object.entries(report.answers)) {
-      if (value == null || value === '') continue;
-      await unwrap(
-        client().createRecordAsync<Row, Row>(ans.dataSource, {
-          [ans.value]: Array.isArray(value) ? value.join('; ') : String(value),
-          [`${ans.question}@odata.bind`]: `/${ans.questionEntitySet}(${questionId})`,
-          [`${ans.visitReport}@odata.bind`]: `/${ans.visitReportEntitySet}(${remoteId})`,
-        }),
-      );
+    if (report.questionnaireId) record[`${v.questionnaireNav}@odata.bind`] = bind(v.questionnaireEntitySet, report.questionnaireId);
+    if (report.appointmentId) record[`${v.appointmentNav}@odata.bind`] = bind(v.appointmentEntitySet, report.appointmentId);
+    if (report.reason != null) record[v.reason] = report.reason;
+    if (report.initialAppointment != null) record[v.initialAppointment] = report.initialAppointment;
+    if (report.nextSteps) record[v.nextSteps] = report.nextSteps;
+    if (report.summary) record[v.summary] = report.summary;
+    if (report.checkIn) {
+      record[v.latitude] = report.checkIn.latitude.toFixed(6);
+      record[v.longitude] = report.checkIn.longitude.toFixed(6);
     }
 
-    // Fotos als Notizen mit Anhang
-    for (const photo of report.photos) {
+    let remoteId = report.remoteId;
+    if (remoteId) {
+      await unwrap(client().updateRecordAsync<Row, Row>(v.dataSource, remoteId, record));
+    } else {
+      const created = await unwrap(client().createRecordAsync<Row, Row>(v.dataSource, record));
+      remoteId = String(created[v.id]);
+    }
+
+    // Antworten: vorhandene Antworten je Frage aktualisieren statt doppelt anzulegen
+    const questions = (await this.getQuestionnaires()).find((q) => q.id === report.questionnaireId)?.questions ?? [];
+    const existing = await unwrap(
+      client().retrieveMultipleRecordsAsync<Row>(ans.dataSource, {
+        select: [ans.id, ans.questionValue],
+        filter: `${ans.visitReportValue} eq ${remoteId}`,
+      }),
+    );
+    const existingByQuestion = new Map(existing.map((r) => [String(r[ans.questionValue]), String(r[ans.id])]));
+
+    for (const q of questions) {
+      const value = report.answers[q.id];
+      if (value == null || value === '' || (Array.isArray(value) && value.length === 0)) continue;
+      const row: Row = {
+        [ans.name]: q.text.slice(0, 100),
+        [ans.value]: answerToText(q, value),
+        [ans.order]: q.order,
+      };
+      const existingId = existingByQuestion.get(q.id);
+      if (existingId) {
+        await unwrap(client().updateRecordAsync<Row, Row>(ans.dataSource, existingId, row));
+      } else {
+        await unwrap(
+          client().createRecordAsync<Row, Row>(ans.dataSource, {
+            ...row,
+            [`${ans.questionNav}@odata.bind`]: bind(ans.questionEntitySet, q.id),
+            [`${ans.visitReportNav}@odata.bind`]: bind(ans.visitReportEntitySet, remoteId),
+          }),
+        );
+      }
+    }
+
+    // Fotos als Notizen mit Anhang (nur neue Fotos hochladen)
+    for (const photo of report.photos.filter((p) => !p.uploaded)) {
       await unwrap(
         client().createRecordAsync<Row, Row>(cfg.notes.dataSource, {
           subject: photo.caption || photo.fileName,
           filename: photo.fileName,
           mimetype: 'image/jpeg',
           documentbody: photo.dataUrl.split(',')[1],
-          [`objectid_${v.logicalName}@odata.bind`]: `/${v.entitySet}(${remoteId})`,
+          [`objectid_${v.logicalName}@odata.bind`]: bind(v.entitySet, remoteId),
         }),
       );
+      photo.uploaded = true;
     }
     return remoteId;
   },

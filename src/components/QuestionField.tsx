@@ -20,7 +20,7 @@ export function QuestionField({ question: q, value, onChange, invalid }: Props) 
   switch (q.type) {
     case 'text':
       return (
-        <Field label={label} required={q.required} {...validation}>
+        <Field label={label} required={q.required} {...validation} hint={q.helpText}>
           <div className="with-mic">
             <Input value={(value as string) ?? ''} onChange={(_, d) => onChange(d.value)} />
             <DictationButton size="small" onText={(t) => onChange(append(value, t))} />
@@ -29,7 +29,7 @@ export function QuestionField({ question: q, value, onChange, invalid }: Props) 
       );
     case 'longtext':
       return (
-        <Field label={label} required={q.required} {...validation}>
+        <Field label={label} required={q.required} {...validation} hint={q.helpText}>
           <div className="with-mic">
             <Textarea resize="vertical" rows={3} value={(value as string) ?? ''} onChange={(_, d) => onChange(d.value)} />
             <DictationButton size="small" onText={(t) => onChange(append(value, t))} />
@@ -38,25 +38,25 @@ export function QuestionField({ question: q, value, onChange, invalid }: Props) 
       );
     case 'number':
       return (
-        <Field label={label} required={q.required} {...validation}>
+        <Field label={label} required={q.required} {...validation} hint={q.helpText}>
           <Input type="number" inputMode="decimal" value={value == null ? '' : String(value)} onChange={(_, d) => onChange(d.value === '' ? null : Number(d.value))} />
         </Field>
       );
     case 'date':
       return (
-        <Field label={label} required={q.required} {...validation}>
+        <Field label={label} required={q.required} {...validation} hint={q.helpText}>
           <Input type="date" value={(value as string) ?? ''} onChange={(_, d) => onChange(d.value)} />
         </Field>
       );
     case 'yesno':
       return (
-        <Field label={label} required={q.required} {...validation}>
+        <Field label={label} required={q.required} {...validation} hint={q.helpText}>
           <Switch checked={value === true} label={value === true ? 'Ja' : value === false ? 'Nein' : '–'} onChange={(_, d) => onChange(d.checked)} />
         </Field>
       );
     case 'choice':
       return (
-        <Field label={label} required={q.required} {...validation}>
+        <Field label={label} required={q.required} {...validation} hint={q.helpText}>
           <RadioGroup value={(value as string) ?? ''} onChange={(_, d) => onChange(d.value)} className="chip-group">
             {q.options?.map((o) => <Radio key={o} value={o} label={o} />)}
           </RadioGroup>
@@ -65,7 +65,7 @@ export function QuestionField({ question: q, value, onChange, invalid }: Props) 
     case 'multichoice': {
       const arr = Array.isArray(value) ? value : [];
       return (
-        <Field label={label} required={q.required} {...validation}>
+        <Field label={label} required={q.required} {...validation} hint={q.helpText}>
           <div className="chip-group">
             {q.options?.map((o) => (
               <Checkbox
@@ -82,7 +82,7 @@ export function QuestionField({ question: q, value, onChange, invalid }: Props) 
     case 'rating': {
       const n = typeof value === 'number' ? value : 0;
       return (
-        <Field label={label} required={q.required} {...validation}>
+        <Field label={label} required={q.required} {...validation} hint={q.helpText}>
           <div className="rating" role="radiogroup">
             {[1, 2, 3, 4, 5].map((i) => (
               <button key={i} type="button" role="radio" aria-checked={n === i} aria-label={`${i} Sterne`} onClick={() => onChange(i)}>

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Button, Caption1, Dropdown, Field, Input, MessageBar, MessageBarBody, Option, Subtitle1, Subtitle2,
-  Textarea, Spinner, Badge, Dialog, DialogSurface, DialogBody, DialogTitle, DialogActions, DialogContent,
+  Textarea, Spinner, Badge, Switch, Dialog, DialogSurface, DialogBody, DialogTitle, DialogActions, DialogContent,
 } from '@fluentui/react-components';
 import {
   ArrowLeftRegular, BotSparkleRegular, CheckmarkCircleRegular, LocationCheckmarkRegular, SaveRegular, DeleteRegular,
@@ -14,6 +14,9 @@ import { DictationButton } from '../components/DictationButton';
 import { NavigateButton } from '../components/NavigateButton';
 import { CopilotPanel } from '../components/CopilotPanel';
 import { formatAddress } from '../lib/geo';
+import { appConfig } from '../config/appConfig';
+
+const reasons = appConfig.dataverse.visitReasons;
 
 interface Props {
   reportId: string;
@@ -68,11 +71,16 @@ export function ReportEditor({ reportId, onBack }: Props) {
       `Kunde: ${report.accountName}${account ? ` (${formatAddress(account)})` : ''}`,
       `Betreff: ${report.subject}`,
       `Datum: ${new Date(report.visitDate).toLocaleDateString('de-DE')}`,
+      report.reason ? `Gesprächsgrund: ${reasons.find((r) => r.value === report.reason)?.label}` : null,
+      report.initialAppointment ? 'Ersttermin: Ja' : null,
+      questionnaire ? `Fragebogen: ${questionnaire.name}` : null,
+      questionnaire?.aiInstruction ? `Hinweis für die Auswertung: ${questionnaire.aiInstruction}` : null,
       ...(questionnaire?.questions.map((q) => {
         const v = report.answers[q.id];
         return v == null || v === '' ? null : `${q.text}: ${Array.isArray(v) ? v.join(', ') : v === true ? 'Ja' : v === false ? 'Nein' : v}`;
       }) ?? []),
-      report.notes ? `Notizen: ${report.notes}` : null,
+      report.notes ? `Gesprächsnotizen: ${report.notes}` : null,
+      report.nextSteps ? `Weitere Vorgehensweise: ${report.nextSteps}` : null,
     ];
     return lines.filter(Boolean).join('\n');
   }, [report, account, questionnaire]);
@@ -155,11 +163,27 @@ export function ReportEditor({ reportId, onBack }: Props) {
               </Dropdown>
             </Field>
           </div>
+          <div className="two-col">
+            <Field label="Gesprächsgrund">
+              <Dropdown
+                placeholder="Bitte wählen"
+                value={reasons.find((r) => r.value === report.reason)?.label ?? ''}
+                selectedOptions={report.reason ? [String(report.reason)] : []}
+                onOptionSelect={(_, d) => update({ reason: Number(d.optionValue) })}
+              >
+                {reasons.map((r) => <Option key={r.value} value={String(r.value)}>{r.label}</Option>)}
+              </Dropdown>
+            </Field>
+            <Field label="Ersttermin">
+              <Switch checked={!!report.initialAppointment} label={report.initialAppointment ? 'Ja' : 'Nein'} onChange={(_, d) => update({ initialAppointment: d.checked })} />
+            </Field>
+          </div>
         </section>
 
         {questionnaire && (
           <section className="form-section">
             <Subtitle2>{questionnaire.name}</Subtitle2>
+            {questionnaire.description && <Caption1 className="muted">{questionnaire.description}</Caption1>}
             {[...questionnaire.questions].sort((a, b) => a.order - b.order).map((q) => (
               <QuestionField
                 key={q.id}
@@ -187,6 +211,20 @@ export function ReportEditor({ reportId, onBack }: Props) {
         </section>
 
         <section className="form-section">
+          <div className="section-head">
+            <Subtitle2>Weitere Vorgehensweise</Subtitle2>
+            <DictationButton onText={(t) => update({ nextSteps: report.nextSteps ? `${report.nextSteps} ${t}` : t })} />
+          </div>
+          <Textarea
+            rows={3}
+            resize="vertical"
+            placeholder="Nächste Schritte, Zuständigkeiten, Termine…"
+            value={report.nextSteps ?? ''}
+            onChange={(_, d) => update({ nextSteps: d.value })}
+          />
+        </section>
+
+        <section className="form-section">
           <Subtitle2>Fotos</Subtitle2>
           <PhotoCapture photos={report.photos} onChange={(photos) => update({ photos })} />
         </section>
@@ -206,7 +244,19 @@ export function ReportEditor({ reportId, onBack }: Props) {
         open={copilotOpen}
         onClose={() => setCopilotOpen(false)}
         contextText={contextText}
-        contextData={{ accountId: report.accountId, accountName: report.accountName, subject: report.subject, answers: report.answers, notes: report.notes }}
+        contextData={{
+          accountId: report.accountId,
+          accountName: report.accountName,
+          subject: report.subject,
+          reason: reasons.find((r) => r.value === report.reason)?.label,
+          questionnaire: questionnaire?.name,
+          aiInstruction: questionnaire?.aiInstruction,
+          answers: Object.fromEntries(
+            (questionnaire?.questions ?? []).filter((q) => report.answers[q.id] != null).map((q) => [q.text, report.answers[q.id]]),
+          ),
+          notes: report.notes,
+          nextSteps: report.nextSteps,
+        }}
         onInsert={(t) => update({ notes: report.notes ? `${report.notes}\n\n${t}` : t })}
       />
 

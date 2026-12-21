@@ -21,9 +21,9 @@ export function TodayPage({ onOpenReport }: Props) {
   const greeting = hour < 11 ? 'Guten Morgen' : hour < 18 ? 'Hallo' : 'Guten Abend';
   const firstName = host.userName?.split(' ')[0];
 
-  const start = async (account: Account, subject: string) => {
+  const start = async (account: Account, subject: string, appointmentId?: string) => {
     const existing = reports.find((r) => r.accountId === account.id && r.status === 'entwurf');
-    const r = existing ?? (await createReport(account, subject));
+    const r = existing ?? (await createReport(account, subject, { appointmentId }));
     onOpenReport(r.id);
   };
 
@@ -63,7 +63,7 @@ export function TodayPage({ onOpenReport }: Props) {
               </div>
               <div className="visit-actions">
                 <NavigateButton account={a} />
-                <Button icon={<DocumentAddRegular />} onClick={() => start(a, v.subject)}>Bericht</Button>
+                <Button icon={<DocumentAddRegular />} onClick={() => start(a, v.subject, v.id)}>Bericht</Button>
                 {a.phone && <Button as="a" href={`tel:${a.phone}`} appearance="subtle" icon={<CallRegular />} aria-label="Anrufen" />}
               </div>
             </Card>

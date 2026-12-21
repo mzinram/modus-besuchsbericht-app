@@ -6,6 +6,14 @@ import { detectHost, selectProvider, type HostInfo } from './data';
 import { reportStore } from './data/reportStore';
 import { getCurrentPosition } from './lib/geo';
 
+export interface NewReportOptions {
+  appointmentId?: string;
+  /** Gesprächsgrund (m365_gesprachsgrund) */
+  reason?: number;
+  /** Name des vorzuschlagenden Fragebogens, z. B. "Spontantermin" */
+  questionnaireName?: string;
+}
+
 interface AppState {
   host: HostInfo;
   provider: DataProvider;
@@ -20,7 +28,7 @@ interface AppState {
   online: boolean;
   locate(): Promise<GeoPosition | undefined>;
   accountById(id: string): Account | undefined;
-  createReport(account: Account, subject?: string): Promise<VisitReport>;
+  createReport(account: Account, subject?: string, opts?: NewReportOptions): Promise<VisitReport>;
   saveReport(r: VisitReport): Promise<VisitReport>;
   deleteReport(id: string): Promise<void>;
   syncReport(r: VisitReport): Promise<VisitReport>;
@@ -112,12 +120,16 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const createReport = useCallback(
-    async (account: Account, subject?: string) => {
+    async (account: Account, subject?: string, opts?: NewReportOptions) => {
+      const questionnaire =
+        questionnaires.find((q) => opts?.questionnaireName && q.name === opts.questionnaireName) ?? questionnaires[0];
       const r: VisitReport = {
         id: crypto.randomUUID(),
         accountId: account.id,
         accountName: account.name,
-        questionnaireId: questionnaires[0]?.id ?? '',
+        questionnaireId: questionnaire?.id ?? '',
+        appointmentId: opts?.appointmentId,
+        reason: opts?.reason,
         subject: subject ?? `Besuch ${account.name}`,
         visitDate: new Date().toISOString(),
         notes: '',

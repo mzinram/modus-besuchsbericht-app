@@ -46,9 +46,10 @@ export const appConfig = {
   dataMode: 'demo' as DataMode,
 
   /**
-   * Abbildung auf die Dataverse-Tabellen in Modus Master.
-   * Die Datenquellennamen entsprechen den Namen, die `pa app add data-source` erzeugt.
-   * TODO: Logische Namen der Besuchsbericht-/Fragebogen-Tabellen aus Modus Master eintragen.
+   * Abbildung auf die Dataverse-Tabellen in Modus Master (moduspresales.crm4.dynamics.com).
+   * Aus den Metadaten der Umgebung ausgelesen am 21.12.2026.
+   * dataSource = Name der Datenquelle nach `pa app add data-source` (Entity-Set-Name).
+   * Lookups werden über ihre Navigation Property per @odata.bind gesetzt.
    */
   dataverse: {
     accounts: {
@@ -63,48 +64,76 @@ export const appConfig = {
       phone: 'telephone1',
       industry: 'industrycode',
     },
+    /** Tabelle "M365-Visit Report" (Anzeigename "Besuchsbericht") */
     visitReport: {
-      /**
-       * Tabelle "M365-Visit Report" in Modus Master, logischer Name m365_visitreport.
-       * Tabellenname bestätigt; Spaltennamen folgen der Präfix-Konvention m365_ und werden
-       * beim Hinzufügen der Datenquelle (pa app add data-source) gegen das generierte Modell geprüft.
-       */
       displayName: 'M365-Visit Report',
       logicalName: 'm365_visitreport',
       entitySet: 'm365_visitreports',
       dataSource: 'm365_visitreports',
       id: 'm365_visitreportid',
-      subject: 'm365_name',
-      account: 'm365_accountid', // Lookup auf Firma (Navigation Property für @odata.bind) – prüfen
+      subject: 'm365_subject', // Thema (Pflicht)
+      accountNav: 'm365_accountid', // Lookup Firma
       accountEntitySet: 'accounts',
-      visitDate: 'm365_visitdate', // prüfen
-      summary: 'm365_summary', // prüfen
-      questionnaire: 'm365_questionnaireid', // prüfen
-      status: 'statuscode',
+      appointmentNav: 'm365_appointmentid', // Lookup Termin
+      appointmentEntitySet: 'appointments',
+      questionnaireNav: 'modus_fragebogenid', // Lookup Fragebogen
+      questionnaireEntitySet: 'modus_fragebogens',
+      visitDate: 'm365_visitdate',
+      notes: 'mc_gesprachsnotizen', // Gesprächsnotizen
+      summary: 'm365_generalinformation', // Zusammenfassung
+      nextSteps: 'm365_nextsteps', // Weitere Vorgehensweise
+      reason: 'm365_gesprachsgrund', // Gesprächsgrund (Optionssatz)
+      initialAppointment: 'm365_initialappointment', // Ersttermin
+      aiSummary: 'modus_kizusammenfassung', // KI-Zusammenfassung
+      latitude: 'm365_breite', // Text
+      longitude: 'm365_lange', // Text
     },
+    /** Optionssatz m365_gesprachsgrund */
+    visitReasons: [
+      { value: 1, label: 'Jahresgespräch' },
+      { value: 2, label: 'Strategiegespräch' },
+      { value: 3, label: 'Verhandlung' },
+      { value: 4, label: 'Spontanbesuch' },
+    ],
     questionnaire: {
-      dataSource: 'TODO_frageboegen',
-      id: 'TODO_fragebogenid',
-      name: 'TODO_name',
+      dataSource: 'modus_fragebogens',
+      id: 'modus_fragebogenid',
+      name: 'modus_name',
+      description: 'modus_beschreibung',
+      aiInstruction: 'modus_kiinstruktion',
     },
     question: {
-      dataSource: 'TODO_fragen',
-      id: 'TODO_frageid',
-      text: 'TODO_name',
-      type: 'TODO_fragetyp',
-      options: 'TODO_antwortoptionen',
-      required: 'TODO_pflichtfeld',
-      order: 'TODO_reihenfolge',
-      questionnaire: '_TODO_fragebogenid_value',
+      dataSource: 'modus_fragebogenfrages',
+      id: 'modus_fragebogenfrageid',
+      text: 'modus_name',
+      type: 'modus_fragetyp',
+      options: 'modus_auswahloptionen', // durch ";" getrennt
+      required: 'modus_erforderlich',
+      order: 'modus_reihenfolge',
+      helpText: 'modus_hilfetext',
+      questionnaire: '_modus_fragebogenid_value',
     },
+    /** Optionssatz modus_fragetyp → Fragetyp der App */
+    questionTypes: {
+      574660000: 'longtext', // Freitext
+      574660001: 'yesno', // Ja / Nein
+      574660002: 'rating', // Bewertung (1-5)
+      574660003: 'choice', // Auswahl
+    } as Record<number, import('../domain/types').QuestionType>,
     answer: {
-      dataSource: 'TODO_antworten',
-      question: 'TODO_frageid',
-      questionEntitySet: 'TODO_fragen',
-      visitReport: 'm365_visitreportid', // Lookup auf M365-Visit Report – prüfen
+      dataSource: 'modus_besuchsantworts',
+      id: 'modus_besuchsantwortid',
+      name: 'modus_name', // Pflicht: Fragetext
+      value: 'modus_antwort',
+      order: 'modus_reihenfolge',
+      questionNav: 'modus_frageid',
+      questionValue: '_modus_frageid_value',
+      questionEntitySet: 'modus_fragebogenfrages',
+      visitReportNav: 'modus_visitreportid',
+      visitReportValue: '_modus_visitreportid_value',
       visitReportEntitySet: 'm365_visitreports',
-      value: 'TODO_antwort',
     },
+    appointments: { dataSource: 'appointments' },
     /** Fotos werden als Notizen (annotation) am Besuchsbericht abgelegt */
     notes: { dataSource: 'annotations' },
   },

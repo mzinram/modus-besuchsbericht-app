@@ -21,11 +21,15 @@ export interface Question {
   options?: string[];
   required?: boolean;
   order: number;
+  helpText?: string;
 }
 
 export interface Questionnaire {
   id: string;
   name: string;
+  description?: string;
+  /** KI-Anweisung des Fragebogens – wird dem Copilot-Agent mitgegeben */
+  aiInstruction?: string;
   questions: Question[];
 }
 
@@ -40,6 +44,8 @@ export interface Photo {
   takenAt: string;
   latitude?: number;
   longitude?: number;
+  /** bereits als Notiz nach Dataverse übertragen */
+  uploaded?: boolean;
 }
 
 export type ReportStatus = 'entwurf' | 'bereit' | 'synchronisiert' | 'fehler';
@@ -54,6 +60,13 @@ export interface VisitReport {
   subject: string;
   visitDate: string;
   notes: string;
+  /** Gesprächsgrund (Optionswert m365_gesprachsgrund) */
+  reason?: number;
+  initialAppointment?: boolean;
+  nextSteps?: string;
+  summary?: string;
+  /** Verknüpfter Termin (appointment), falls aus der Tagesplanung gestartet */
+  appointmentId?: string;
   answers: Record<string, AnswerValue>;
   photos: Photo[];
   status: ReportStatus;
@@ -63,6 +76,7 @@ export interface VisitReport {
 }
 
 export interface PlannedVisit {
+  /** ID des Termins (appointment) */
   id: string;
   accountId: string;
   start: string;

@@ -49,6 +49,21 @@ npm run dev
 
 Außerhalb des Power-Apps-Hosts läuft die App automatisch mit Beispieldaten (Demo-Modus).
 
+## Datenmodell in Modus Master (moduspresales.crm4.dynamics.com)
+
+Ausgelesen am 21.12.2026, die Abbildung steht in `src/config/appConfig.ts`.
+
+| Tabelle | Zweck | Wichtige Spalten |
+|---|---|---|
+| `m365_visitreport` („M365-Visit Report“ / Besuchsbericht) | Kopf des Berichts | `m365_subject` (Thema, Pflicht), `m365_accountid` (Firma), `m365_contactid`, `m365_appointmentid` (Termin), `m365_visitdate`, `m365_gesprachsgrund` (1 Jahresgespräch, 2 Strategiegespräch, 3 Verhandlung, 4 Spontanbesuch), `m365_initialappointment` (Ersttermin), `mc_gesprachsnotizen`, `m365_nextsteps`, `m365_generalinformation` (Zusammenfassung), `modus_kizusammenfassung`, `m365_breite`/`m365_lange` (Check-in), `modus_fragebogenid` |
+| `modus_fragebogen` | Fragebogen-Vorlage | `modus_name`, `modus_beschreibung`, `modus_kiinstruktion` (KI-Anweisung, geht an den Copilot) |
+| `modus_fragebogenfrage` | Fragen | `modus_name` (Frage), `modus_fragetyp` (Freitext, Ja/Nein, Bewertung 1–5, Auswahl), `modus_auswahloptionen` (`;`-getrennt), `modus_erforderlich`, `modus_reihenfolge`, `modus_hilfetext` |
+| `modus_besuchsantwort` | Antwort je Frage und Bericht | `modus_name` (Fragetext, Pflicht), `modus_antwort`, `modus_frageid`, `modus_visitreportid`, `modus_reihenfolge` |
+| `annotation` | Fotos | als Notiz mit Anhang am Besuchsbericht |
+| `appointment` | Tagesplanung | heutige Termine mit Bezug auf eine Firma |
+
+Die Demo-Daten spiegeln die vier echten Fragebögen: Erstgespräch Neukunde, Jahresgespräch Bestandskunde, Spontantermin und Messekontakt.
+
 ## Nächste Schritte – gemeinsam mit Modus Master
 
 1. **CLI installieren und anmelden**
@@ -60,15 +75,16 @@ Außerhalb des Power-Apps-Hosts läuft die App automatisch mit Beispieldaten (De
    ```bash
    pa app init --display-name "Besuchsbericht" --environment-id <Modus-Master-Environment-ID>
    ```
-3. **Tabellen-Mapping abgleichen:** Die Besuchsbericht-Tabelle heißt in Modus Master **„M365-Visit Report“** (logischer Name `m365_visitreport`, ist eingetragen). Die mit „prüfen“ markierten Spaltennamen gegen das generierte Modell abgleichen und in `src/config/appConfig.ts` die übrigen `TODO_…`-Werte durch die logischen Namen der Besuchsbericht-, Fragebogen-, Fragen- und Antworttabellen aus Modus Master ersetzen.
+3. **Tabellen-Mapping:** ist fertig und gegen die Metadaten von Modus Master abgeglichen (siehe oben).
 4. **Datenquellen hinzufügen**
    ```bash
    pa app add data-source --connector dataverse --table account
    pa app add data-source --connector dataverse --table annotation
+   pa app add data-source --connector dataverse --table appointment
    pa app add data-source --connector dataverse --table m365_visitreport
-   pa app add data-source --connector dataverse --table <fragebogen>
-   pa app add data-source --connector dataverse --table <frage>
-   pa app add data-source --connector dataverse --table <antwort>
+   pa app add data-source --connector dataverse --table modus_fragebogen
+   pa app add data-source --connector dataverse --table modus_fragebogenfrage
+   pa app add data-source --connector dataverse --table modus_besuchsantwort
    ```
    Danach `src/data/dataverse/dataSourcesInfo.ts` auf die generierte Datei umstellen (Anleitung steht in der Datei) und in `appConfig.ts` `dataMode: 'dataverse'` setzen.
 5. **Lokal gegen Modus Master testen:** `npm run dev` und `pa app run`, dann die URL **Local Play** öffnen.
