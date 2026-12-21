@@ -425,9 +425,6 @@ export function ReportEditor({ reportId, onBack, onNew }: Props) {
       <div className="editor-footer">
         <Button variant="secondary" className="btn-hide-label-sm" icon={<SaveRegular />} onClick={saveDraft} aria-label="Entwurf speichern">Entwurf speichern</Button>
         <span className="saved">{savedAt ? <><CloudCheckmarkRegular /> lokal gesichert {savedAt}</> : 'Wird automatisch gesichert'}</span>
-        <button type="button" className="btn btn-md btn-movi" onClick={() => setCopilotOpen(true)} aria-label="MOVI zu diesem Besuch fragen">
-          <BotSparkleRegular /><span>MOVI</span>
-        </button>
         <span className="spacer" />
         {step > 0 && <Button variant="ghost" size="lg" onClick={() => setStep(step - 1)}>Zurück</Button>}
         {step < 2 ? (

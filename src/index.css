@@ -232,7 +232,7 @@ svg { flex-shrink: 0; }
 .topbar-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
 .topbar .avatar { border-radius: 50%; box-shadow: 0 0 0 2px rgba(255,255,255,.3); }
 .scroll { flex: 1; overflow: auto; overscroll-behavior: contain; }
-.container { max-width: 1760px; margin: 0 auto; padding: 28px var(--gutter) 120px; display: flex; flex-direction: column; gap: 24px; }
+.container { max-width: 2560px; margin: 0 auto; padding: 28px var(--gutter) 120px; display: flex; flex-direction: column; gap: 24px; }
 
 /* Rand links/rechts; rechts liegen die runden Schnellzugriffe in diesem Rand und verdecken nichts */
 :root { --gutter: 96px; }

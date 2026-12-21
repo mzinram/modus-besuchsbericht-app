@@ -361,13 +361,8 @@ export const dataverseProvider: DataProvider = {
 
     let remoteId = report.remoteId;
     if (remoteId) {
-      // Schutz vor dem Überschreiben: wurde der Bericht seit dem Öffnen in Dataverse geändert?
-      if (report.remoteModifiedOn) {
-        const current = await unwrap(client().retrieveRecordAsync<Row>(v.dataSource, remoteId, { select: ['modifiedon'] }));
-        if (str(current.modifiedon) && str(current.modifiedon) !== report.remoteModifiedOn) {
-          throw new Error('Der Bericht wurde inzwischen im CRM geändert. Bitte die Eingaben sichern und den Bericht neu öffnen.');
-        }
-      }
+      // Online-first: Berichte werden beim Öffnen frisch aus dem CRM geladen; kein Abgleich über modifiedon
+      // (Flows/Plug-ins ändern den Datensatz nach dem Speichern, das führte zu Fehlalarmen).
       await unwrap(client().updateRecordAsync<Row, Row>(v.dataSource, remoteId, record));
     } else {
       const created = await unwrap(client().createRecordAsync<Row, Row>(v.dataSource, record));

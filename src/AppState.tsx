@@ -38,7 +38,13 @@ interface AppState {
   reports: VisitReport[];
   position?: GeoPosition;
   positionError?: string;
+  /** Netz vorhanden und nicht im Offline-Modus: Änderungen gehen direkt ins CRM */
   online: boolean;
+  /** Netz technisch vorhanden */
+  network: boolean;
+  /** Vom Benutzer bewusst eingeschalteter Offline-Modus */
+  offlineMode: boolean;
+  setOfflineMode(v: boolean): void;
   locate(): Promise<GeoPosition | undefined>;
   accountById(id: string): Account | undefined;
   createReport(account: Account | undefined, subject?: string, opts?: NewReportOptions): Promise<VisitReport>;
@@ -72,7 +78,13 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const [reports, setReports] = useState<VisitReport[]>([]);
   const [position, setPosition] = useState<GeoPosition>();
   const [positionError, setPositionError] = useState<string>();
-  const [online, setOnline] = useState(navigator.onLine);
+  const [network, setOnline] = useState(navigator.onLine);
+  const [offlineMode, setOfflineModeState] = useState(() => localStorage.getItem('bb.offlineMode') === '1');
+  const setOfflineMode = useCallback((v: boolean) => {
+    localStorage.setItem('bb.offlineMode', v ? '1' : '0');
+    setOfflineModeState(v);
+  }, []);
+  const online = network && !offlineMode;
 
   useEffect(() => {
     const on = () => setOnline(true);
@@ -195,12 +207,12 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const openRemoteReport = useCallback(
     async (remoteId: string) => {
       const local = reports.find((x) => x.remoteId === remoteId);
-      // Ungesendete lokale Änderungen nicht überschreiben
-      if (local && local.status !== 'synchronisiert') return local;
+      // Offline-Modus: ungesendete lokale Änderungen behalten. Online immer den aktuellen Stand aus dem CRM.
+      if (!online && local && local.status !== 'synchronisiert') return local;
       const loaded = await provider.loadReport(remoteId, questionnaires);
       return saveReport(local ? { ...loaded, id: local.id, photos: local.photos } : loaded);
     },
-    [provider, questionnaires, reports, saveReport],
+    [provider, questionnaires, reports, saveReport, online],
   );
 
   const deleteReport = useCallback(async (id: string) => {
@@ -235,7 +247,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
 
   const value: AppState = {
     host, provider, loading, error, loadErrors, mapKey, agentClientIds, accounts, plannedVisits, questionnaires, reports,
-    position, positionError, online, locate, accountById, createReport, openRemoteReport, saveReport, deleteReport, syncReport, syncAll,
+    position, positionError, online, network, offlineMode, setOfflineMode, locate, accountById, createReport, openRemoteReport, saveReport, deleteReport, syncReport, syncAll,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -11,7 +11,7 @@ import type { Account, VisitMode } from './domain/types';
 import type { NewReportOptions } from './AppState';
 
 export default function App() {
-  const { online, provider, reports, loadErrors, host, createReport, syncAll } = useApp();
+  const { online, network, offlineMode, setOfflineMode, provider, reports, loadErrors, host, createReport, syncAll } = useApp();
   const [editing, setEditing] = useState<string>();
   const [mapOpen, setMapOpen] = useState(false);
   const [copilotOpen, setCopilotOpen] = useState(false);
@@ -41,7 +41,13 @@ export default function App() {
           <span><strong>Besuchsbericht</strong><small>MODUS Consult</small></span>
         </button>
         <div className="topbar-actions">
-          {!online && <Badge tone="warning" dot><WifiOffRegular /> Offline</Badge>}
+          {offlineMode ? (
+            <Button size="sm" variant="secondary" icon={<WifiOffRegular />} onClick={() => setOfflineMode(false)} title="Offline-Modus beenden und offene Berichte senden">Offline-Modus · wieder online</Button>
+          ) : !network ? (
+            <Badge tone="warning" dot><WifiOffRegular /> Kein Netz</Badge>
+          ) : (
+            <Button size="sm" variant="ghost" className="topbar-offline" icon={<WifiOffRegular />} onClick={() => setOfflineMode(true)} title="Bewusst offline arbeiten: Berichte werden lokal gespeichert und später gesendet" aria-label="Offline arbeiten" />
+          )}
           {provider.mode === 'demo' && <Badge tone="info">Demo</Badge>}
           {pending > 0 && online && (
             <Button size="sm" variant="secondary" icon={<ArrowSyncRegular />} onClick={() => syncAll()}>{pending} senden</Button>
