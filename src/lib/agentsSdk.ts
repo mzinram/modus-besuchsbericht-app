@@ -74,6 +74,81 @@ export async function getAgentToken(s: SdkAgentSettings, interactive: boolean): 
 /** Text einer Agent-Antwort (Nachrichten, Karten); Ereignisse wie typing werden übersprungen */
 const messageText = (a: Activity) => (a.type === 'message' ? toText(a.text) || toText(a.attachments?.map((x) => x.content)) : '');
 
+/**
+ * Liest die Rohdaten der Antwortströme mit. Grund: Copilot Studio gibt den Header
+ * x-ms-conversationid im Browser nicht frei (CORS), und Aktivitäten, die das SDK nicht
+ * validieren kann, verwirft es still. Aus dem Rohstrom holen wir Gesprächs-ID und Texte.
+ */
+async function tapStreams<T>(run: () => Promise<T>): Promise<{ result: T; raw: string }> {
+  const orig = globalThis.fetch;
+  const bodies: Promise<string>[] = [];
+  globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+    const res = await orig(input, init);
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    if (res.ok && /copilotstudio/i.test(url) && res.body) {
+      const reader = res.clone().body!.getReader();
+      const dec = new TextDecoder();
+      bodies.push(
+        (async () => {
+          let text = '';
+          try {
+            for (;;) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              text += dec.decode(value, { stream: true });
+            }
+          } catch {
+            /* Strom vom SDK geschlossen – Gelesenes behalten */
+          }
+          return text;
+        })(),
+      );
+    }
+    return res;
+  };
+  try {
+    const result = await run();
+    const raw = (await Promise.all(bodies.map((b) => Promise.race([b, new Promise<string>((r) => setTimeout(() => r(''), 3000))])))).join('\n');
+    return { result, raw };
+  } finally {
+    globalThis.fetch = orig;
+  }
+}
+
+interface RawActivity {
+  type?: string;
+  text?: string;
+  attachments?: { content?: unknown }[];
+  conversation?: { id?: string };
+  suggestedActions?: { actions?: { title?: string; value?: unknown }[] };
+}
+
+/** Aktivitäten aus einem SSE-Rohstrom („event: activity“ / „data: {...}“) */
+function parseRaw(raw: string): RawActivity[] {
+  const out: RawActivity[] = [];
+  for (const block of raw.split(/\r?\n\r?\n/)) {
+    const data = block
+      .split(/\r?\n/)
+      .filter((l) => l.startsWith('data:'))
+      .map((l) => l.slice(5).trim())
+      .join('\n');
+    if (!data) continue;
+    try {
+      const v = JSON.parse(data);
+      if (v && typeof v === 'object') out.push(v as RawActivity);
+    } catch {
+      /* kein JSON */
+    }
+  }
+  return out;
+}
+
+const rawConversationId = (raw: string) =>
+  parseRaw(raw).find((a) => a.conversation?.id?.trim())?.conversation?.id ??
+  /"conversation"\s*:\s*\{[^{}]*?"id"\s*:\s*"([^"]+)"/.exec(raw)?.[1];
+
+const rawText = (a: RawActivity) => (a.type === 'message' ? toText(a.text) || toText(a.attachments?.map((x) => x.content)) : '');
+
 /** Eine Unterhaltung mit dem Agent; startet bei der ersten Frage */
 export class AgentsSdkConversation {
   private client?: CopilotStudioClient;
@@ -86,16 +161,27 @@ export class AgentsSdkConversation {
 
   /** Stellt eine Frage; liefert die Antworttexte und Vorschläge des Agents */
   async ask(question: string): Promise<{ texts: string[]; suggestions: string[] }> {
-    if (!this.client) {
+    if (!this.client || !this.conversationId) {
       const token = await getAgentToken(this.settings, true);
       if (!token) throw new Error('Anmeldung abgebrochen');
       this.client = new CopilotStudioClient(settingsFor(this.settings), token);
-      const start = await this.client.startConversationAsync(true);
-      this.conversationId = start.find((a) => a.conversation?.id)?.conversation?.id;
+      const { result: start, raw } = await tapStreams(() => this.client!.startConversationWithResponse(true));
+      this.conversationId = start.conversationId?.trim() || rawConversationId(raw) || undefined;
+      if (!this.conversationId) {
+        const hint = raw.trim() ? raw.trim().replace(/\s+/g, ' ').slice(0, 400) : 'leere Antwort';
+        throw new Error(`MOVI hat beim Start keine Gesprächs-ID geliefert (${hint}).`);
+      }
     }
-    const replies = await this.client.askQuestionAsync(question, this.conversationId);
-    const texts = replies.map(messageText).filter((t) => t.trim().length > 0);
-    const suggestions = replies.flatMap((a) => a.suggestedActions?.actions?.map((x) => toText(x.title ?? x.value)) ?? []).filter(Boolean);
+    const conversationId = this.conversationId;
+    const { result: replies, raw } = await tapStreams(() => this.client!.askQuestionAsync(question, conversationId));
+    let texts = replies.map(messageText).filter((t) => t.trim().length > 0);
+    let suggestions = replies.flatMap((a) => a.suggestedActions?.actions?.map((x) => toText(x.title ?? x.value)) ?? []).filter(Boolean);
+    if (texts.length === 0) {
+      // Fallback: Aktivitäten, die das SDK nicht validieren konnte, direkt aus dem Rohstrom
+      const acts = parseRaw(raw);
+      texts = acts.map(rawText).filter((t) => t.trim().length > 0);
+      suggestions = acts.flatMap((a) => a.suggestedActions?.actions?.map((x) => toText(x.title ?? x.value)) ?? []).filter(Boolean);
+    }
     return { texts, suggestions };
   }
 }
