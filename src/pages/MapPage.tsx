@@ -18,7 +18,7 @@ const maxRadius = 300;
 
 /** Karte mit Firmen in der Nähe – inkl. Navigation und spontanem Besuch. */
 export function MapPage({ onStart, onOpenReport }: Props) {
-  const { provider, position, positionError, locate, accounts, reports } = useApp();
+  const { provider, position, positionError, locate, accounts, reports, mapKey } = useApp();
   const [radius, setRadius] = useState(appConfig.map.nearbyRadiusKm);
   const [nearby, setNearby] = useState<Account[]>([]);
   const [filter, setFilter] = useState<Filter>('alle');
@@ -81,6 +81,11 @@ export function MapPage({ onStart, onOpenReport }: Props) {
           </div>
           {position && list.length > 1 && <Button size="sm" variant="secondary" icon={<DirectionsRegular />} onClick={route}>Route planen</Button>}
         </div>
+        {!mapKey && provider.mode === 'dataverse' && (
+          <Notice tone="warning" title="Kartenhintergrund fehlt">
+            In MODUS Master ist noch kein Azure-Maps-Schlüssel hinterlegt (Umgebungsvariable „Azure Maps Schlüssel (Besuchsbericht)“). Firmen, Entfernungen und Navigation funktionieren trotzdem.
+          </Notice>
+        )}
         {positionError && <Notice tone="warning">{positionError} Es werden alle Firmen angezeigt.</Notice>}
         <Segmented
           label="Filter"

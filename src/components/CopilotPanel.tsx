@@ -3,7 +3,8 @@ import { SendRegular, BotSparkleRegular, OpenRegular, ArrowDownloadRegular } fro
 import { isCopilotEnabled, sendPromptToCopilot, showCopilot } from '@microsoft/power-apps/copilot';
 import { appConfig, type CopilotAgentConfig } from '../config/appConfig';
 import { CopilotStudioConversation, type ChatMessage } from '../lib/directLine';
-import { askAgentViaConnector, connectorAvailable } from '../lib/copilotConnector';
+import { askAgentViaConnector, connectorAvailable, toText } from '../lib/copilotConnector';
+import { ErrorBoundary } from './ErrorBoundary';
 import { DictationButton } from './DictationButton';
 import { useApp } from '../AppState';
 import { Button, Notice, Select, Sheet, Spinner, TextArea } from './ui';
@@ -134,6 +135,7 @@ export function CopilotPanel({ open, onClose, contextText, contextData, insertTa
         ) : undefined
       }
     >
+      <ErrorBoundary title="Der Copilot konnte die Antwort nicht anzeigen">
       <div className="copilot-hero">
         <BotSparkleRegular />
         <div><strong>{agent?.name ?? 'Kein Agent'}</strong><p>{agent?.description}</p></div>
@@ -170,17 +172,17 @@ export function CopilotPanel({ open, onClose, contextText, contextData, insertTa
             {directLine && status === 'connecting' && <Spinner size="sm" label="Verbinde mit Agent…" />}
             {messages.map((m) => (
               <div key={m.id} className={`bubble ${m.from}`}>
-                <div>{m.text}</div>
+                <div>{toText(m.text)}</div>
                 {m.from === 'bot' && m.text && insertTargets?.length ? (
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
                     {insertTargets.map((t) => (
-                      <button key={t.label} type="button" className="insert" onClick={() => t.apply(m.text)}><ArrowDownloadRegular /> {t.label}</button>
+                      <button key={t.label} type="button" className="insert" onClick={() => t.apply(toText(m.text))}><ArrowDownloadRegular /> {t.label}</button>
                     ))}
                   </div>
                 ) : null}
                 {m.suggestedActions && (
                   <div className="quick">
-                    {m.suggestedActions.map((sa) => <button key={sa} type="button" className="chip" onClick={() => send(sa)}>{sa}</button>)}
+                    {m.suggestedActions.map((sa) => toText(sa)).map((sa) => <button key={sa} type="button" className="chip" onClick={() => send(sa)}>{sa}</button>)}
                   </div>
                 )}
               </div>
@@ -201,6 +203,7 @@ export function CopilotPanel({ open, onClose, contextText, contextData, insertTa
           </div>
         </>
       )}
+      </ErrorBoundary>
     </Sheet>
   );
 }

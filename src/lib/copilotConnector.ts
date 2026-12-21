@@ -24,17 +24,40 @@ export interface AgentReply {
   completed: boolean;
 }
 
-interface RawReply {
-  responses?: string[];
-  Responses?: string[];
-  lastResponse?: string;
-  LastResponse?: string;
-  conversationId?: string;
-  ConversationId?: string;
-  conversationID?: string;
-  completed?: boolean;
-  Completed?: boolean;
+type RawReply = Record<string, unknown> | string | null | undefined;
+
+/**
+ * Macht aus einem beliebigen Antwortteil lesbaren Text. Das Antwortformat der Aktion ist
+ * nicht dokumentiert: je nach Agent kommen Strings, Activity-Objekte ({ text }, { message })
+ * oder adaptive Karten. Ein Objekt darf nie ungeprüft gerendert werden.
+ */
+export function toText(v: unknown): string {
+  if (v == null) return '';
+  if (typeof v === 'string') return v;
+  if (typeof v === 'number' || typeof v === 'boolean') return String(v);
+  if (Array.isArray(v)) return v.map(toText).filter(Boolean).join('\n\n');
+  if (typeof v === 'object') {
+    const o = v as Record<string, unknown>;
+    for (const k of ['text', 'Text', 'message', 'Message', 'content', 'value', 'speak', 'summary']) {
+      if (o[k] != null) {
+        const t = toText(o[k]);
+        if (t) return t;
+      }
+    }
+    if (Array.isArray(o.attachments)) {
+      const t = toText(o.attachments.map((a) => (a as Record<string, unknown>)?.content));
+      if (t) return t;
+    }
+    if (Array.isArray(o.body)) return toText(o.body); // adaptive Karte: TextBlocks
+    try { return JSON.stringify(v, null, 2); } catch { return String(v); }
+  }
+  return String(v);
 }
+
+const pick = (o: Record<string, unknown>, ...keys: string[]) => {
+  for (const k of keys) if (o[k] != null) return o[k];
+  return undefined;
+};
 
 interface ExecuteParams {
   Copilot: string;
@@ -72,12 +95,21 @@ export async function askAgentViaConnector(
     const e = res.error as { message?: string } | undefined;
     throw new Error(e?.message ?? 'Agent-Aufruf fehlgeschlagen');
   }
-  const d = res.data ?? {};
-  const responses = d.responses ?? d.Responses ?? [];
+  let d: RawReply = res.data as RawReply;
+  if (typeof d === 'string') {
+    try { d = JSON.parse(d) as RawReply; } catch { return { responses: [d as string], lastResponse: d as string, completed: true }; }
+  }
+  const o = (d && typeof d === 'object' ? d : {}) as Record<string, unknown>;
+  const rawResponses = pick(o, 'responses', 'Responses', 'activities');
+  const responses = (Array.isArray(rawResponses) ? rawResponses : rawResponses != null ? [rawResponses] : [])
+    .map(toText)
+    .filter((t) => t.trim().length > 0);
+  const last = toText(pick(o, 'lastResponse', 'LastResponse', 'message', 'text'));
+  const conv = pick(o, 'conversationId', 'ConversationId', 'conversationID');
   return {
     responses,
-    lastResponse: d.lastResponse ?? d.LastResponse ?? responses[responses.length - 1],
-    conversationId: d.conversationId ?? d.ConversationId ?? d.conversationID,
-    completed: d.completed ?? d.Completed ?? responses.length > 0,
+    lastResponse: last || responses[responses.length - 1],
+    conversationId: typeof conv === 'string' ? conv : undefined,
+    completed: Boolean(pick(o, 'completed', 'Completed') ?? responses.length > 0),
   };
 }
