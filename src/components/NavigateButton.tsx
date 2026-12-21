@@ -12,6 +12,7 @@ const PREF_KEY = 'bb.navApp';
  */
 export function NavigateButton({ account, compact, variant = 'primary' }: { account: Account; compact?: boolean; variant?: 'primary' | 'secondary' }) {
   const [open, setOpen] = useState(false);
+  const [up, setUp] = useState(false);
   const [preferred, setPreferred] = useState<NavApp>(() => (localStorage.getItem(PREF_KEY) as NavApp | null) ?? 'system');
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -37,9 +38,14 @@ export function NavigateButton({ account, compact, variant = 'primary' }: { acco
   return (
     <div className="split" ref={ref}>
       <Button variant={variant} icon={<LocationArrowRegular />} onClick={() => go(preferred)}>Navigieren</Button>
-      <Button variant={variant} icon={<ChevronDownRegular />} aria-label="Navigations-App wählen" aria-expanded={open} onClick={() => setOpen((o) => !o)} />
+      <Button variant={variant} icon={<ChevronDownRegular />} aria-label="Navigations-App wählen" aria-expanded={open} onClick={() => {
+        // Menü nach oben öffnen, wenn unten nicht genug Platz ist (z. B. Karte, Fußleiste)
+        const r = ref.current?.getBoundingClientRect();
+        setUp(!!r && window.innerHeight - r.bottom < 280);
+        setOpen((o) => !o);
+      }} />
       {open && (
-        <div className="menu" role="menu">
+        <div className={up ? 'menu up' : 'menu'} role="menu">
           {(Object.keys(navAppLabels) as NavApp[]).map((app) => (
             <button key={app} role="menuitem" type="button" onClick={() => go(app)}>
               <span>{navAppLabels[app]}</span>

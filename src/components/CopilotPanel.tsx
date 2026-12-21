@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { SendRegular, BotSparkleRegular, OpenRegular, ArrowDownloadRegular } from '@fluentui/react-icons';
+import { DocumentTextRegular, SendRegular, BotSparkleRegular, OpenRegular, ArrowDownloadRegular } from '@fluentui/react-icons';
 import { isCopilotEnabled, sendPromptToCopilot, showCopilot } from '@microsoft/power-apps/copilot';
 import { appConfig, type CopilotAgentConfig } from '../config/appConfig';
 import { CopilotStudioConversation, type ChatMessage } from '../lib/directLine';
@@ -24,6 +24,8 @@ interface Props {
   onClose: () => void;
   /** Textueller Kontext (z. B. aktueller Besuchsbericht), der an Prompts angehängt wird */
   contextText?: string;
+  /** Kurzbezeichnung des Kontexts für die Anzeige, z. B. „Besuch bei Kunde X – Thema“ */
+  contextLabel?: string;
   contextData?: Record<string, unknown>;
   /** Wohin eine Agent-Antwort im Bericht übernommen werden kann */
   insertTargets?: InsertTarget[];
@@ -31,7 +33,7 @@ interface Props {
 
 const agents: CopilotAgentConfig[] = appConfig.copilotAgents;
 
-export function CopilotPanel({ open, onClose, contextText, contextData, insertTargets }: Props) {
+export function CopilotPanel({ open, onClose, contextText, contextLabel, contextData, insertTargets }: Props) {
   const { host, provider, agentClientIds } = useApp();
   const [agentId, setAgentId] = useState<string | undefined>(agents[0]?.id);
   const agent = useMemo(() => agents.find((a) => a.id === agentId), [agentId]);
@@ -126,7 +128,12 @@ export function CopilotPanel({ open, onClose, contextText, contextData, insertTa
     if (box) box.scrollTo({ top: box.scrollHeight, behavior: 'smooth' });
   }, [messages, thinking]);
 
-  const withContext = (prompt: string) => (contextText ? `${prompt}\n\n${contextText}` : prompt);
+  // Kontext klar abgrenzen, damit der Agent weiß, worauf sich die Frage bezieht
+  const withContext = (prompt: string) =>
+    contextText
+      ? `${prompt}\n\n---\nKontext: Ich bin Vertriebsmitarbeiter bei MODUS Consult und bearbeite gerade den folgenden Besuchsbericht. ` +
+        `Beziehe dich auf diesen Besuch, ohne dass ich ihn noch einmal erklären muss.\n${contextText}\n---`
+      : prompt;
 
   /** display = Text in der Sprechblase, payload = was an den Agent geht (inkl. Kontext) */
   const send = async (display: string, payload = display) => {
@@ -215,6 +222,12 @@ export function CopilotPanel({ open, onClose, contextText, contextData, insertTa
         <BotSparkleRegular />
         <div><strong>{agent?.name ?? 'Kein Agent'}</strong><p>{agent?.description}</p></div>
       </div>
+      {contextText && (
+        <div className="copilot-context">
+          <DocumentTextRegular />
+          <span><strong>Bezieht sich auf diesen Besuch</strong>{contextLabel ? ` · ${contextLabel}` : ''}</span>
+        </div>
+      )}
       {!chatEnabled && !m365 && !sdkSetupNeeded && (
         <Notice tone="info">
           {agent?.connectorAgentName

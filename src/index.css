@@ -244,6 +244,8 @@ svg { flex-shrink: 0; }
 .fab-map { background: linear-gradient(135deg, var(--navy-500), var(--navy)); box-shadow: 0 10px 26px rgba(0,48,93,.35); }
 .fab-copilot { background: linear-gradient(120deg, var(--magenta) 0%, #7b1a7e 55%, var(--navy) 100%); box-shadow: 0 10px 26px rgba(165,17,100,.35); }
 .app.editing .fabs { display: none; }
+/* Im Bericht: eigener Copilot-Button mit Kontext, über der Fußleiste */
+.app.editing .fabs.fabs-editor { display: flex; bottom: calc(96px + var(--safe-b)); }
 
 .overlay { position: fixed; inset: 0; z-index: 1100; background: rgba(2,15,39,.5); backdrop-filter: blur(3px); display: flex; padding: 24px; animation: fade .2s; }
 .overlay-panel { position: relative; flex: 1; background: var(--bg); border-radius: var(--r-xl); box-shadow: var(--shadow-lg); padding: 24px; overflow: auto; animation: rise .25s cubic-bezier(.2,.8,.2,1); }
@@ -620,6 +622,8 @@ input[type="range"] { width: 100%; accent-color: var(--navy); }
 .copilot-hero { border-radius: 16px; padding: 18px; color: #fff; background: linear-gradient(120deg, var(--magenta) 0%, #7b1a7e 50%, var(--navy) 100%); display: flex; gap: 14px; align-items: center; }
 .copilot-hero svg { font-size: 30px; }
 .copilot-hero p { font-size: 13px; opacity: .9; }
+.copilot-context { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 12px; background: var(--sky); color: var(--navy); font-size: 13px; }
+.copilot-context svg { font-size: 18px; flex: none; }
 
 .page-loading { display: grid; place-items: center; padding: 80px 0; }
 
@@ -630,6 +634,7 @@ input[type="range"] { width: 100%; accent-color: var(--navy); }
 .split > .btn:first-child { border-top-right-radius: 0; border-bottom-right-radius: 0; }
 .split > .btn:nth-child(2) { border-top-left-radius: 0; border-bottom-left-radius: 0; width: 34px; border-left: 1px solid rgba(255,255,255,.2); }
 .split > .btn-secondary:nth-child(2) { border-left-color: var(--border-strong); margin-left: -1px; }
+.menu.up { top: auto; bottom: calc(100% + 6px); }
 .menu { position: absolute; top: calc(100% + 6px); right: 0; z-index: 1000; min-width: 200px; background: #fff; border-radius: 12px; box-shadow: var(--shadow-lg); padding: 6px; display: flex; flex-direction: column; }
 .menu button { display: flex; justify-content: space-between; align-items: center; gap: 12px; border: 0; background: none; padding: 10px 12px; border-radius: 8px; cursor: pointer; font-size: 14px; text-align: left; }
 .menu button:hover { background: var(--sky); color: var(--navy); }

@@ -441,10 +441,18 @@ export function ReportEditor({ reportId, onBack, onNew }: Props) {
         )}
       </div>
 
+      <div className="fabs fabs-editor">
+        <button type="button" className="fab fab-copilot" onClick={() => setCopilotOpen(true)} aria-label="MOVI zu diesem Besuch fragen">
+          <BotSparkleRegular />
+          <span>MOVI</span>
+        </button>
+      </div>
+
       <CopilotPanel
         open={copilotOpen}
         onClose={() => setCopilotOpen(false)}
         contextText={contextText}
+        contextLabel={[report.accountName || 'Neuer Besuch', report.subject].filter(Boolean).join(' – ')}
         contextData={{
           accountId: report.accountId,
           accountName: report.accountName,
