@@ -82,9 +82,18 @@ const messageText = (a: Activity) => (a.type === 'message' ? toText(a.text) || t
 async function tapStreams<T>(run: () => Promise<T>): Promise<{ result: T; raw: string }> {
   const orig = globalThis.fetch;
   const bodies: Promise<string>[] = [];
+  let failure: Promise<string> | undefined;
   globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     const res = await orig(input, init);
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    if (!res.ok && !failure) {
+      const step = /conversation-endpoints/.test(url) ? 'Endpunkt-Abfrage' : /\/conversations?\/[^/?]+/.test(url) ? 'Frage' : 'Gesprächsstart';
+      failure = res
+        .clone()
+        .text()
+        .then((t) => `${step}: HTTP ${res.status} – ${serverReason(t)}`)
+        .catch(() => `${step}: HTTP ${res.status}`);
+    }
     if (res.ok && /copilotstudio/i.test(url) && res.body) {
       const reader = res.clone().body!.getReader();
       const dec = new TextDecoder();
@@ -107,12 +116,30 @@ async function tapStreams<T>(run: () => Promise<T>): Promise<{ result: T; raw: s
     return res;
   };
   try {
-    const result = await run();
+    let result: T;
+    try {
+      result = await run();
+    } catch (e) {
+      if (failure) throw new Error(`MOVI lehnt ab (${await failure})`, { cause: e });
+      throw e;
+    }
     const raw = (await Promise.all(bodies.map((b) => Promise.race([b, new Promise<string>((r) => setTimeout(() => r(''), 3000))])))).join('\n');
     return { result, raw };
   } finally {
     globalThis.fetch = orig;
   }
+}
+
+/** Begründung aus einer Fehlerantwort der Power Platform API */
+function serverReason(body: string): string {
+  try {
+    const j = JSON.parse(body);
+    const parts = [j?.innererror?.code, j?.innererror?.message ?? j?.error?.message ?? j?.message, j?.code ?? j?.error?.code].filter(Boolean);
+    if (parts.length) return [...new Set(parts)].join(' – ').slice(0, 400);
+  } catch {
+    /* kein JSON */
+  }
+  return body.trim().replace(/\s+/g, ' ').slice(0, 300) || 'keine Begründung';
 }
 
 interface RawActivity {
