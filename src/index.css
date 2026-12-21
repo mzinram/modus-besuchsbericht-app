@@ -128,3 +128,5 @@ body { background: var(--bg); overscroll-behavior: none; }
 .bottom-nav .fui-TabList { width: 100%; max-width: 900px; justify-content: space-around; }
 .bottom-nav .fui-Tab { flex-direction: column; gap: 2px; padding: 8px 4px; font-size: 12px; }
 .tab-badge { margin-left: 4px; }
+
+.load-errors { margin: 8px 12px 0; }

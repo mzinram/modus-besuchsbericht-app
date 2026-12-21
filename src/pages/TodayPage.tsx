@@ -10,20 +10,32 @@ interface Props {
 }
 
 export function TodayPage({ onOpenReport }: Props) {
-  const { loading, plannedVisits, accountById, position, host, reports, createReport } = useApp();
+  const { loading, plannedVisits, accounts, accountById, position, host, reports, createReport } = useApp();
   const drafts = reports.filter((r) => r.status === 'entwurf');
-  const visits = plannedVisits
+  const allVisits = plannedVisits
     .map((v) => ({ ...v, account: accountById(v.accountId) }))
     .filter((v): v is typeof v & { account: Account } => !!v.account)
     .sort((a, b) => a.start.localeCompare(b.start));
+  const todayKey = new Date().toDateString();
+  const visits = allVisits.filter((v) => new Date(v.start).toDateString() === todayKey);
+  const upcoming = allVisits.filter((v) => new Date(v.start).toDateString() !== todayKey && new Date(v.start) > new Date());
+  // Ohne Termine: nächstgelegene Firmen als Vorschlag für einen Spontanbesuch
+  const nearby = position
+    ? accounts
+        .filter((a) => a.latitude != null && a.longitude != null)
+        .map((a) => ({ a, d: distanceKm(position.latitude, position.longitude, a.latitude!, a.longitude!) }))
+        .sort((x, y) => x.d - y.d)
+        .slice(0, 5)
+    : [];
 
   const hour = new Date().getHours();
   const greeting = hour < 11 ? 'Guten Morgen' : hour < 18 ? 'Hallo' : 'Guten Abend';
   const firstName = host.userName?.split(' ')[0];
 
-  const start = async (account: Account, subject: string, appointmentId?: string) => {
+  const start = async (account: Account, subject: string, appointmentId?: string, spontaneous = false) => {
     const existing = reports.find((r) => r.accountId === account.id && r.status === 'entwurf');
-    const r = existing ?? (await createReport(account, subject, { appointmentId }));
+    const r = existing ?? (await createReport(account, subject,
+      spontaneous ? { reason: 4, questionnaireName: 'Spontantermin' } : { appointmentId }));
     onOpenReport(r.id);
   };
 
@@ -45,7 +57,11 @@ export function TodayPage({ onOpenReport }: Props) {
       </header>
 
       <Subtitle2 className="section-title">Heutige Besuche</Subtitle2>
-      {visits.length === 0 && <Body1 className="muted">Keine geplanten Besuche für heute.</Body1>}
+      {visits.length === 0 && (
+        <Body1 className="muted">
+          Keine geplanten Besuche für heute.{upcoming.length === 0 ? ' Auch in den nächsten 14 Tagen sind keine Termine mit Firmenbezug geplant.' : ''}
+        </Body1>
+      )}
       <div className="list">
         {visits.map((v) => {
           const a = v.account;
@@ -70,6 +86,45 @@ export function TodayPage({ onOpenReport }: Props) {
           );
         })}
       </div>
+
+      {upcoming.length > 0 && (
+        <>
+          <Subtitle2 className="section-title">Nächste Termine</Subtitle2>
+          <div className="list">
+            {upcoming.slice(0, 5).map((v) => (
+              <Card key={v.id} className="draft-card">
+                <Caption1 className="muted">
+                  {new Date(v.start).toLocaleString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
+                </Caption1>
+                <Subtitle2>{v.account.name}</Subtitle2>
+                <Caption1>{v.subject}</Caption1>
+                <div className="visit-actions">
+                  <NavigateButton account={v.account} />
+                  <Button icon={<DocumentAddRegular />} onClick={() => start(v.account, v.subject, v.id)}>Bericht</Button>
+                </div>
+              </Card>
+            ))}
+          </div>
+        </>
+      )}
+
+      {visits.length === 0 && upcoming.length === 0 && nearby.length > 0 && (
+        <>
+          <Subtitle2 className="section-title">Firmen in Ihrer Nähe</Subtitle2>
+          <div className="list">
+            {nearby.map(({ a, d }) => (
+              <Card key={a.id} className="draft-card">
+                <Subtitle2>{a.name}</Subtitle2>
+                <Caption1 className="muted">{formatAddress(a)} · {formatDistance(d)}</Caption1>
+                <div className="visit-actions">
+                  <NavigateButton account={a} />
+                  <Button icon={<DocumentAddRegular />} onClick={() => start(a, `Spontanbesuch ${a.name}`, undefined, true)}>Bericht</Button>
+                </div>
+              </Card>
+            ))}
+          </div>
+        </>
+      )}
 
       {drafts.length > 0 && (
         <>

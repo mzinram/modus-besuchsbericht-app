@@ -83,22 +83,23 @@ export const dataverseProvider: DataProvider = {
     return rows.map(toAccount);
   },
 
-  /** Heutige Termine (appointments), deren "Bezug" eine Firma ist */
+  /** Termine (appointments) von heute bis in 14 Tagen, deren "Bezug" eine Firma ist */
   async getPlannedVisits() {
     const start = new Date();
     start.setHours(0, 0, 0, 0);
     const end = new Date(start);
-    end.setDate(end.getDate() + 1);
+    end.setDate(end.getDate() + 15);
     const rows = await unwrap(
       client().retrieveMultipleRecordsAsync<Row>(cfg.appointments.dataSource, {
         select: ['activityid', 'subject', 'scheduledstart', '_regardingobjectid_value'],
         filter: `scheduledstart ge ${start.toISOString()} and scheduledstart lt ${end.toISOString()} and statecode ne 2`,
         orderBy: ['scheduledstart asc'],
-        top: 50,
+        top: 100,
       }),
     );
+    // Fehlt die Typ-Annotation, entscheidet später die Zuordnung zur Firmenliste
     return rows
-      .filter((r) => r[`_regardingobjectid_value${LOOKUP_TYPE}`] === 'account')
+      .filter((r) => r._regardingobjectid_value && (r[`_regardingobjectid_value${LOOKUP_TYPE}`] ?? 'account') === 'account')
       .map<PlannedVisit>((r) => ({
         id: String(r.activityid),
         accountId: String(r._regardingobjectid_value),

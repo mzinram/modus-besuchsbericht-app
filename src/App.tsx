@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Badge, Caption1, Tab, TabList } from '@fluentui/react-components';
+import { Badge, Caption1, MessageBar, MessageBarBody, MessageBarTitle, Tab, TabList } from '@fluentui/react-components';
 import {
   CalendarTodayRegular, CalendarTodayFilled, MapRegular, MapFilled, DocumentBulletListRegular, DocumentBulletListFilled,
   BotSparkleRegular, BotSparkleFilled, WifiOffRegular, bundleIcon,
@@ -19,7 +19,7 @@ const CopilotIcon = bundleIcon(BotSparkleFilled, BotSparkleRegular);
 type TabKey = 'heute' | 'karte' | 'berichte' | 'copilot';
 
 export default function App() {
-  const { online, provider, reports } = useApp();
+  const { online, provider, reports, loadErrors } = useApp();
   const [tab, setTab] = useState<TabKey>('heute');
   const [editing, setEditing] = useState<string>();
   const pending = reports.filter((r) => r.status === 'bereit' || r.status === 'fehler').length;
@@ -30,6 +30,15 @@ export default function App() {
         <div className={`status-strip ${!online ? 'offline' : ''}`}>
           {!online ? <><WifiOffRegular /> Offline – Berichte werden lokal gespeichert und später übertragen</> : <Caption1>Demo-Modus · Beispieldaten</Caption1>}
         </div>
+      )}
+
+      {loadErrors.length > 0 && (
+        <MessageBar intent="error" layout="multiline" className="load-errors">
+          <MessageBarBody>
+            <MessageBarTitle>Daten aus Dataverse konnten nicht geladen werden</MessageBarTitle>
+            {loadErrors.map((e) => <div key={e}>{e}</div>)}
+          </MessageBarBody>
+        </MessageBar>
       )}
 
       <main className="content">

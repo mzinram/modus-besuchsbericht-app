@@ -19,6 +19,8 @@ interface AppState {
   provider: DataProvider;
   loading: boolean;
   error?: string;
+  /** Fehler beim Laden einzelner Datenquellen, für den Hinweis oben in der App */
+  loadErrors: string[];
   accounts: Account[];
   plannedVisits: PlannedVisit[];
   questionnaires: Questionnaire[];
@@ -48,6 +50,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const [provider, setProvider] = useState<DataProvider>(() => selectProvider({ inPowerApps: false }));
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string>();
+  const [loadErrors, setLoadErrors] = useState<string[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [plannedVisits, setPlannedVisits] = useState<PlannedVisit[]>([]);
   const [questionnaires, setQuestionnaires] = useState<Questionnaire[]>([]);
@@ -86,16 +89,27 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         const p = selectProvider(h);
         setHost(h);
         setProvider(p);
-        const [acc, visits, qs, reps] = await Promise.all([
+        // Jede Quelle einzeln: ein Fehler (z. B. fehlende Rechte auf eine Tabelle) soll den Rest nicht leeren
+        const [acc, visits, qs, reps] = await Promise.allSettled([
           p.getAccounts(),
           p.getPlannedVisits(),
           p.getQuestionnaires(),
           reportStore.list(),
         ]);
-        setAccounts(acc);
-        setPlannedVisits(visits);
-        setQuestionnaires(qs);
-        setReports(reps);
+        const errs: string[] = [];
+        const take = <T,>(r: PromiseSettledResult<T>, label: string, set: (v: T) => void) => {
+          if (r.status === 'fulfilled') set(r.value);
+          else {
+            const msg = (r.reason as Error)?.message ?? String(r.reason);
+            errs.push(`${label}: ${msg}`);
+            console.error(`[Besuchsbericht] ${label} konnten nicht geladen werden`, r.reason);
+          }
+        };
+        take(acc, 'Firmen', setAccounts);
+        take(visits, 'Termine', setPlannedVisits);
+        take(qs, 'Fragebögen', setQuestionnaires);
+        take(reps, 'Lokale Berichte', setReports);
+        setLoadErrors(errs);
       } catch (e) {
         setError((e as Error).message);
       } finally {
@@ -174,7 +188,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   }, [online]);
 
   const value: AppState = {
-    host, provider, loading, error, accounts, plannedVisits, questionnaires, reports,
+    host, provider, loading, error, loadErrors, accounts, plannedVisits, questionnaires, reports,
     position, positionError, online, locate, accountById, createReport, saveReport, deleteReport, syncReport, syncAll,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
