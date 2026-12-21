@@ -27,7 +27,7 @@ interface Props {
 const agents: CopilotAgentConfig[] = appConfig.copilotAgents;
 
 export function CopilotPanel({ open, onClose, contextText, contextData, insertTargets }: Props) {
-  const { host } = useApp();
+  const { host, provider } = useApp();
   const [agentId, setAgentId] = useState<string | undefined>(agents[0]?.id);
   const agent = useMemo(() => agents.find((a) => a.id === agentId), [agentId]);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -42,6 +42,8 @@ export function CopilotPanel({ open, onClose, contextText, contextData, insertTa
   // Bevorzugt: Copilot-Studio-Connector (Anmeldung des Benutzers). Fallback: Direct Line.
   const useConnector = !!agent?.connectorAgentName && host.inPowerApps && connectorAvailable();
   const directLine = !useConnector && !!agent?.tokenEndpoint;
+  /** Demo-Modus: simulierte Antworten, damit sich der Chat ohne Power Apps ausprobieren lässt */
+  const demoChat = provider.mode === 'demo' && !useConnector && !directLine;
   const contextDataRef = useRef(contextData);
   useEffect(() => { contextDataRef.current = contextData; }, [contextData]);
   const endRef = useRef<HTMLDivElement>(null);
@@ -77,7 +79,12 @@ export function CopilotPanel({ open, onClose, contextText, contextData, insertTa
     connectorConvRef.current = undefined;
   }, [open, agentId]);
 
-  useEffect(() => endRef.current?.scrollIntoView({ behavior: 'smooth' }), [messages]);
+  // Nur den Chat-Bereich scrollen. scrollIntoView würde im Power-Apps-Player auch die
+  // umgebende Seite verschieben – die App rutscht dann aus dem Bild (weißer Bildschirm).
+  useEffect(() => {
+    const box = endRef.current?.closest('.sheet-body');
+    if (box) box.scrollTo({ top: box.scrollHeight, behavior: 'smooth' });
+  }, [messages, thinking]);
 
   const withContext = (prompt: string) => (contextText ? `${prompt}\n\n${contextText}` : prompt);
 
@@ -88,7 +95,14 @@ export function CopilotPanel({ open, onClose, contextText, contextData, insertTa
     setInput('');
     setError(undefined);
     try {
-      if (useConnector) {
+      if (demoChat) {
+        setThinking(true);
+        await new Promise((r) => setTimeout(r, 900));
+        setMessages((prev) => [...prev, {
+          id: crypto.randomUUID(), from: 'bot', timestamp: new Date().toISOString(),
+          text: `Demo-Antwort zu „${display}“:\n\n• Kunde zeigt Interesse an einer Erweiterung\n• Angebot bis Freitag zusenden\n• Folgetermin in vier Wochen vereinbaren`,
+        }]);
+      } else if (useConnector) {
         // Berichtskontext jedes Mal mitschicken: er kann sich seit der letzten Frage geändert haben
         setThinking(true);
         const reply = await askAgentViaConnector(agent!.connectorAgentName!, withContext(payload), connectorConvRef.current);
@@ -116,7 +130,7 @@ export function CopilotPanel({ open, onClose, contextText, contextData, insertTa
   };
 
   const m365 = !!agent?.m365AgentId && m365Available;
-  const chatEnabled = useConnector || directLine;
+  const chatEnabled = useConnector || directLine || demoChat;
 
   return (
     <Sheet
@@ -158,7 +172,7 @@ export function CopilotPanel({ open, onClose, contextText, contextData, insertTa
             type="button"
             className="chip"
             disabled={!chatEnabled && !m365}
-            onClick={() => (useConnector ? send(qp.label, qp.prompt) : directLine ? send(qp.label, withContext(qp.prompt)) : sendToM365(qp.prompt))}
+            onClick={() => (useConnector || demoChat ? send(qp.label, qp.prompt) : directLine ? send(qp.label, withContext(qp.prompt)) : sendToM365(qp.prompt))}
           >
             {qp.label}
           </button>
@@ -199,7 +213,7 @@ export function CopilotPanel({ open, onClose, contextText, contextData, insertTa
               onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send(input); } }}
             />
             <DictationButton onText={(t) => setInput((p) => (p ? `${p} ${t}` : t))} />
-            <Button variant="primary" icon={<SendRegular />} disabled={useConnector ? thinking : status !== 'ready'} onClick={() => send(input)} aria-label="Senden" />
+            <Button variant="primary" icon={<SendRegular />} disabled={useConnector || demoChat ? thinking : status !== 'ready'} onClick={() => send(input)} aria-label="Senden" />
           </div>
         </>
       )}

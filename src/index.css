@@ -59,6 +59,7 @@
 
 * { box-sizing: border-box; }
 html, body, #root { margin: 0; height: 100%; }
+html, body { overflow: hidden; overscroll-behavior: none; }
 body { overflow: hidden; }
 button, input, select, textarea { font: inherit; color: inherit; }
 h1, h2, h3, h4 { font-family: var(--font-display); margin: 0; letter-spacing: -.01em; line-height: 1.2; }
@@ -191,25 +192,27 @@ svg { flex-shrink: 0; }
 .dialog-body { margin: 10px 0 22px; color: var(--ink-2); }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
 
-.sheet-root { position: fixed; inset: 0; z-index: 1200; pointer-events: none; }
+/* Overlay-Fenster (Copilot) – gleiche Optik wie das Karten-Overlay */
+.sheet-root { position: fixed; inset: 0; z-index: 1200; pointer-events: none; display: flex; align-items: center; justify-content: center; padding: 24px; }
 .sheet-root.open { pointer-events: auto; }
-.sheet-backdrop { position: absolute; inset: 0; background: rgba(2,15,39,.4); opacity: 0; transition: opacity .25s; backdrop-filter: blur(2px); }
+.sheet-backdrop { position: absolute; inset: 0; background: rgba(2,15,39,.5); opacity: 0; transition: opacity .2s; backdrop-filter: blur(3px); }
 .sheet-root.open .sheet-backdrop { opacity: 1; }
 .sheet {
-  position: absolute; top: 0; right: 0; bottom: 0; width: min(460px, 100vw); background: var(--surface);
-  display: flex; flex-direction: column; box-shadow: var(--shadow-lg);
-  transform: translateX(105%); transition: transform .3s cubic-bezier(.2,.8,.2,1);
+  position: relative; width: min(860px, 100%); height: 100%; max-height: 900px; background: var(--surface);
+  display: flex; flex-direction: column; box-shadow: var(--shadow-lg); border-radius: var(--r-xl); overflow: hidden;
+  opacity: 0; transform: translateY(24px) scale(.98); transition: transform .25s cubic-bezier(.2,.8,.2,1), opacity .2s; visibility: hidden;
 }
-.sheet-root.open .sheet { transform: none; }
-.sheet-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 18px 18px 12px 22px; }
-.sheet-head h2 { font-size: 19px; color: var(--navy); display: flex; align-items: center; gap: 8px; }
+.sheet-root.open .sheet { opacity: 1; transform: none; visibility: visible; }
+.sheet-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 20px 20px 12px 26px; }
+.sheet-head h2 { font-size: 20px; color: var(--navy); display: flex; align-items: center; gap: 8px; }
 .sheet-head p { color: var(--muted); font-size: 13px; margin-top: 2px; }
-.sheet-extra { padding: 0 22px 12px; border-bottom: 1px solid var(--border); }
-.sheet-body { flex: 1; overflow: auto; padding: 16px 22px 22px; display: flex; flex-direction: column; gap: 14px; }
+.sheet-extra { padding: 0 26px 12px; border-bottom: 1px solid var(--border); }
+.sheet-body { flex: 1; overflow: auto; overscroll-behavior: contain; padding: 16px 26px 22px; display: flex; flex-direction: column; gap: 14px; }
 @media (max-width: 640px) {
-  .sheet { top: auto; left: 0; width: 100%; height: 88vh; border-radius: 22px 22px 0 0; transform: translateY(105%); }
-  .sheet::before { content: ""; position: absolute; top: 8px; left: 50%; width: 40px; height: 4px; margin-left: -20px; border-radius: 4px; background: var(--border-strong); }
-  .sheet-head { padding-top: 22px; }
+  .sheet-root { padding: 0; }
+  .sheet { border-radius: 0; max-height: none; }
+  .sheet-head { padding: 14px 12px 10px 18px; }
+  .sheet-body, .sheet-extra { padding-left: 18px; padding-right: 18px; }
 }
 
 /* ==========================================================================
@@ -572,7 +575,7 @@ input[type="range"] { width: 100%; accent-color: var(--navy); }
 .bubble.user { align-self: flex-end; background: var(--navy); color: #fff; border-bottom-right-radius: 5px; }
 .bubble.bot { align-self: flex-start; background: #f0f4f8; border-bottom-left-radius: 5px; }
 .bubble .insert { align-self: flex-start; border: 0; background: none; color: var(--magenta); font-weight: 700; font-size: 12px; cursor: pointer; padding: 0; display: inline-flex; align-items: center; gap: 4px; }
-.chat-input { display: flex; gap: 8px; align-items: flex-end; position: sticky; bottom: -22px; background: #fff; padding: 10px 0 0; }
+.chat-input { display: flex; gap: 8px; align-items: flex-end; position: sticky; bottom: -22px; background: #fff; padding: 10px 0 12px; }
 .chat-input .textarea { min-height: 44px; max-height: 140px; resize: none; }
 .copilot-hero { border-radius: 16px; padding: 18px; color: #fff; background: linear-gradient(120deg, var(--magenta) 0%, #7b1a7e 50%, var(--navy) 100%); display: flex; gap: 14px; align-items: center; }
 .copilot-hero svg { font-size: 30px; }
