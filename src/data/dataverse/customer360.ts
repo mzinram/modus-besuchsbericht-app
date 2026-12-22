@@ -89,7 +89,7 @@ async function tickets(accountId: string): Promise<CrmTicket[]> {
 async function visits(accountId: string): Promise<CustomerVisit[]> {
   const v = appConfig.dataverse.visitReport;
   const rows = await unwrap(client().retrieveMultipleRecordsAsync<Row>(v.dataSource, {
-    select: [v.id, v.subject, v.visitDate, `_${v.contactNav}_value`],
+    select: [v.id, v.subject, v.visitDate, `_${v.contactNav}_value`, v.reason],
     filter: `_${v.accountNav}_value eq ${accountId}`,
     orderBy: [`${v.visitDate} desc`],
     top: 5,
@@ -98,6 +98,7 @@ async function visits(accountId: string): Promise<CustomerVisit[]> {
     id: String(r[v.id]),
     subject: str(r[v.subject]) ?? '(ohne Thema)',
     date: str(r[v.visitDate]),
+    reason: typeof r[v.reason] === 'number' ? (r[v.reason] as number) : undefined,
     contactName: str(r[`_${v.contactNav}_value${F}`]),
   }));
 }

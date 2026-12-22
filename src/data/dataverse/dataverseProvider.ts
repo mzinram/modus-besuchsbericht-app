@@ -88,7 +88,7 @@ const reportSelect = () => {
   const v = cfg.visitReport;
   return [
     v.id, v.subject, v.visitDate, v.location, `_${v.accountNav}_value`, `_${v.contactNav}_value`,
-    `_${v.questionnaireNav}_value`, 'modifiedon',
+    `_${v.questionnaireNav}_value`, v.reason, 'modifiedon',
   ];
 };
 
@@ -103,6 +103,7 @@ function toSummary(r: Row): RemoteReportSummary {
     contactName: str(r[`_${v.contactNav}_value${FORMATTED}`]),
     location: str(r[v.location]),
     questionnaireId: str(r[`_${v.questionnaireNav}_value`]),
+    reason: num(r[v.reason]),
     modifiedOn: str(r.modifiedon),
   };
 }
@@ -218,7 +219,7 @@ export const dataverseProvider: DataProvider = {
     const r = await unwrap(
       client().retrieveRecordAsync<Row>(v.dataSource, remoteId, {
         select: [
-          ...reportSelect(), v.notes, v.summary, v.nextSteps, v.agreements, v.reason, v.initialAppointment,
+          ...reportSelect(), v.notes, v.summary, v.nextSteps, v.agreements, v.initialAppointment,
           v.aiSummary, `_${v.appointmentNav}_value`, v.checkIn, v.checkOut, v.latitude, v.longitude,
         ],
       }),

@@ -117,11 +117,12 @@ export const appConfig = {
       visitMinutes: 'modus_besuchsdauer', // Ganzzahl, Minuten
     },
     /** Optionssatz m365_gesprachsgrund */
+    /** Gesprächsgrund (m365_gesprachsgrund) – Farben wie im CRM-Optionssatz hinterlegt */
     visitReasons: [
-      { value: 1, label: 'Jahresgespräch' },
-      { value: 2, label: 'Strategiegespräch' },
-      { value: 3, label: 'Verhandlung' },
-      { value: 4, label: 'Spontanbesuch' },
+      { value: 1, label: 'Jahresgespräch', color: '#ff3030' },
+      { value: 2, label: 'Strategiegespräch', color: '#173d69' },
+      { value: 3, label: 'Verhandlung', color: '#10a1a1' },
+      { value: 4, label: 'Spontanbesuch', color: '#d4ae04' },
     ],
     questionnaire: {
       dataSource: 'modus_fragebogens',

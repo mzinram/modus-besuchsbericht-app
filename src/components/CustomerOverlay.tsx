@@ -6,6 +6,7 @@ import {
 import { useApp } from '../AppState';
 import type { Contact, CrmActivity, CustomerOverview } from '../domain/types';
 import { Badge, Button, Notice, Spinner, cx, type Tone } from './ui';
+import { ReasonBadge } from './ReasonBadge';
 import { SharePointOverlay } from './SharePointOverlay';
 
 const fmtDate = (iso?: string) => (iso ? new Date(iso).toLocaleDateString('de-DE', { dateStyle: 'medium' }) : '');
@@ -226,7 +227,7 @@ export function CustomerOverlay({ accountId, accountName, onClose, onAskMovi }: 
                   {!o.visits.length ? <Empty>Noch keine Besuchsberichte.</Empty> : (
                     <ul className="co-list">
                       {o.visits.map((v) => (
-                        <li key={v.id}><div className="info"><strong>{v.subject}</strong><small>{[fmtDate(v.date), v.contactName].filter(Boolean).join(' · ')}</small></div></li>
+                        <li key={v.id}><div className="info"><strong>{v.subject}</strong><small>{[fmtDate(v.date), v.contactName].filter(Boolean).join(' · ')}</small><ReasonBadge reason={v.reason} size="sm" /></div></li>
                       ))}
                     </ul>
                   )}

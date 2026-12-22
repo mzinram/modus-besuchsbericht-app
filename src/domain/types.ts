@@ -70,6 +70,8 @@ export interface RemoteReportSummary {
   contactName?: string;
   location?: string;
   questionnaireId?: string;
+  /** Gesprächsgrund (Optionswert m365_gesprachsgrund) */
+  reason?: number;
   modifiedOn?: string;
 }
 
@@ -237,6 +239,7 @@ export interface CustomerVisit {
   subject: string;
   date?: string;
   contactName?: string;
+  reason?: number;
 }
 
 export interface CustomerOverview {

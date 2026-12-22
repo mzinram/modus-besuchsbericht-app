@@ -52,7 +52,7 @@ export const demoProvider: DataProvider = {
         { id: 't1', title: 'Fehler beim Rechnungsdruck', number: 'CAS-01234', state: 'aktiv' as const, status: 'In Bearbeitung', priority: 'Hoch', createdOn: daysAgo(3), owner: 'Clara Service' },
         { id: 't2', title: 'Benutzer anlegen', number: 'CAS-01198', state: 'gelöst' as const, status: 'Problem gelöst', priority: 'Normal', createdOn: daysAgo(25), owner: 'Clara Service' },
       ],
-      visits: [{ id: 'v1', subject: 'Jahresgespräch 2026', date: daysAgo(20), contactName: 'Thomas Müller' }],
+      visits: [{ id: 'v1', subject: 'Jahresgespräch 2026', date: daysAgo(20), contactName: 'Thomas Müller', reason: 1 }],
       errors: [],
     };
   },
@@ -108,8 +108,8 @@ export const demoProvider: DataProvider = {
     const s = search.trim().toLowerCase();
     const items = demoRemoteReports
       .filter((r) => !s || r.subject.toLowerCase().includes(s) || r.accountName.toLowerCase().includes(s))
-      .map(({ remoteId, subject, visitDate, accountId, accountName, contactName, location, questionnaireId, modifiedOn }) =>
-        ({ remoteId, subject, visitDate, accountId, accountName, contactName, location, questionnaireId, modifiedOn }));
+      .map(({ remoteId, subject, visitDate, accountId, accountName, contactName, location, questionnaireId, reason, modifiedOn }) =>
+        ({ remoteId, subject, visitDate, accountId, accountName, contactName, location, questionnaireId, reason, modifiedOn }));
     return { items };
   },
   async loadReport(remoteId) {

@@ -7,6 +7,7 @@ import { LocationCheckmarkRegular,
 import { useApp, type NewReportOptions } from '../AppState';
 import { NavigateButton } from '../components/NavigateButton';
 import { TourList } from '../components/TourList';
+import { ReasonBadge } from '../components/ReasonBadge';
 import { Badge, Button, EmptyState, LinkButton, Notice, Segmented, Spinner, TextInput } from '../components/ui';
 import { distanceKm, formatAddress, formatDistance, multiStopRouteUrl } from '../lib/geo';
 import type { Account, RemoteReportSummary, VisitMode, VisitReport } from '../domain/types';
@@ -211,7 +212,12 @@ export function HomePage({ onOpenReport, onStart, onMap, onOpenTour, onNewTour, 
                       </span>
                     </span>
                     <span className="visit-side">
-                      {opening === r.remoteId ? <Spinner size="sm" /> : q ? <Badge tone="brand">{q.name}</Badge> : r.questionnaireId ? <Badge tone="brand">Fragebogen</Badge> : <Badge tone="warning">Spontan</Badge>}
+                      {opening === r.remoteId ? <Spinner size="sm" /> : (
+                        <span className="badge-row">
+                          {q ? <Badge tone="brand">{q.name}</Badge> : r.questionnaireId ? <Badge tone="brand">Fragebogen</Badge> : r.reason !== 4 && <Badge tone="warning">Spontan</Badge>}
+                          <ReasonBadge reason={r.reason} />
+                        </span>
+                      )}
                       {local && <Badge tone="info" dot>Lokal geändert</Badge>}
                     </span>
                     <ChevronRightRegular className="chev" />
@@ -243,7 +249,7 @@ export function HomePage({ onOpenReport, onStart, onMap, onOpenTour, onNewTour, 
                       <span className="progress-ring" style={{ ['--p' as string]: p }} data-label={`${p}%`} />
                     )}
                     <span className="visit-main">
-                      <strong style={{ fontSize: 14 }}>{r.accountName || 'Kunde noch offen'}</strong>
+                      <strong style={{ fontSize: 14 }}>{r.accountName || 'Kunde noch offen'} <ReasonBadge reason={r.reason} size="sm" /></strong>
                       <span className="visit-meta">
                         {r.status === 'fehler' ? 'Senden fehlgeschlagen' : r.status === 'bereit' ? 'Wartet auf Netz' : `${r.mode === 'spontaneous' ? 'Spontan' : 'Fragebogen'} · ${new Date(r.updatedAt).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}`}
                       </span>

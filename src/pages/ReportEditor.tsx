@@ -8,6 +8,7 @@ import { useApp } from '../AppState';
 import type { Account, AnswerValue, Contact, CrmActivity, VisitMode, VisitReport } from '../domain/types';
 import { QuestionField } from '../components/QuestionField';
 import { CheckInBar } from '../components/CheckInBar';
+import { ReasonBadge, ReasonPicker } from '../components/ReasonBadge';
 import { CustomerOverlay } from '../components/CustomerOverlay';
 import { ActivitiesStep } from '../components/ActivitiesStep';
 import { itemKinds } from '../components/itemKinds';
@@ -299,7 +300,8 @@ export function ReportEditor({ reportId, onBack, onNew }: Props) {
           )}
           <div className="sub">
             <Badge tone={status.tone} dot>{status.label}</Badge>
-            <Badge tone={report.mode === 'spontaneous' ? 'warning' : 'brand'}>{report.mode === 'spontaneous' ? 'Spontanbesuch' : 'Mit Fragebogen'}</Badge>
+            <Badge tone={report.mode === 'spontaneous' ? 'warning' : 'brand'}>{report.mode === 'spontaneous' ? 'Spontanbesuch' : questionnaire?.name ?? 'Mit Fragebogen'}</Badge>
+            <ReasonBadge reason={report.reason} />
             {report.remoteId && <span>im CRM vorhanden</span>}
           </div>
         </div>
@@ -365,14 +367,10 @@ export function ReportEditor({ reportId, onBack, onNew }: Props) {
                       </Select>
                     )}
                   </Field>
-                  <Field label="Gesprächsgrund">
-                    {(id) => (
-                      <Select id={id} value={report.reason ?? ''} onChange={(e) => update({ reason: e.target.value ? Number(e.target.value) : undefined })}>
-                        <option value="">Bitte wählen</option>
-                        {reasons.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
-                      </Select>
-                    )}
-                  </Field>
+                </div>
+                <div className="reason-field">
+                  <span className="field-label">Gesprächsgrund</span>
+                  <ReasonPicker value={report.reason} onChange={(reason) => update({ reason })} />
                 </div>
                 <Toggle checked={!!report.initialAppointment} onChange={(v) => update({ initialAppointment: v })} label="Ersttermin bei diesem Kunden" />
               </section>
@@ -489,7 +487,7 @@ export function ReportEditor({ reportId, onBack, onNew }: Props) {
             <div className="aside-list">
               <div className="aside-row"><span>Thema</span><span>{report.subject || '–'}</span></div>
               <div className="aside-row"><span>Ansprechpartner</span><span>{report.contactName || '–'}</span></div>
-              <div className="aside-row"><span>Gesprächsgrund</span><span>{reasons.find((r) => r.value === report.reason)?.label ?? '–'}</span></div>
+              <div className="aside-row"><span>Gesprächsgrund</span><span>{report.reason ? <ReasonBadge reason={report.reason} size="sm" /> : '–'}</span></div>
               <div className="aside-row"><span>Fragebogen</span><span>{questionnaire ? `${answered}/${questions.length}` : 'ohne'}</span></div>
               <div className="aside-row"><span>Fotos</span><span>{report.photos.length}</span></div>
               <div className="aside-row"><span>Vor Ort</span><span>{report.checkIn ? `${clock(report.checkIn.at)}${report.checkOut ? `–${clock(report.checkOut.at)}` : ''}` : '–'}</span></div>
