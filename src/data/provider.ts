@@ -20,7 +20,8 @@ export interface DataProvider {
   getAccounts(): Promise<Account[]>;
   /** Firmen in einem Umkreis (Bounding Box) – Grundlage für "Firmen in der Nähe" */
   getAccountsInArea(lat: number, lng: number, radiusKm: number): Promise<Account[]>;
-  getPlannedVisits(): Promise<PlannedVisit[]>;
+  /** Termine mit Firmenbezug; ohne Zeitraum: heute und die nächsten 14 Tage */
+  getPlannedVisits(range?: { from: Date; to: Date }): Promise<PlannedVisit[]>;
   getQuestionnaires(): Promise<Questionnaire[]>;
   /** Ansprechpartner einer Firma */
   getContacts(accountId: string): Promise<Contact[]>;
@@ -42,7 +43,7 @@ export interface DataProvider {
   /** Kundenübersicht: Stammdaten, Verkaufschancen, Tickets, letzte Besuche */
   getCustomerOverview(accountId: string): Promise<CustomerOverview>;
   /** Gespeicherte Touren (neueste Tourtage zuerst) */
-  listTours(): Promise<TourSummary[]>;
+  listTours(range?: { from: string; to: string }): Promise<TourSummary[]>;
   loadTour(id: string): Promise<Tour>;
   /** Anlegen oder aktualisieren; liefert die ID */
   saveTour(tour: Tour): Promise<string>;

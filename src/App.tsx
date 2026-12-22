@@ -5,6 +5,7 @@ import { HomePage } from './pages/HomePage';
 import { MapPage } from './pages/MapPage';
 import { ReportEditor } from './pages/ReportEditor';
 import { CopilotPanel } from './components/CopilotPanel';
+import { WeekPlanner } from './components/WeekPlanner';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Avatar, Badge, Button, ModusLogo, Notice, cx } from './components/ui';
 import type { Account, VisitMode } from './domain/types';
@@ -15,9 +16,10 @@ export default function App() {
   const [editing, setEditing] = useState<string>();
   const [mapOpen, setMapOpen] = useState(false);
   /** Karte mit gespeicherter Tour bzw. direkt im Planungsmodus öffnen */
-  const [mapTour, setMapTour] = useState<{ id?: string; plan: boolean; key: number }>({ plan: false, key: 0 });
+  const [mapTour, setMapTour] = useState<{ id?: string; plan: boolean; date?: string; accountIds?: string[]; key: number }>({ plan: false, key: 0 });
+  const [weekOpen, setWeekOpen] = useState(false);
   const [tourRefresh, setTourRefresh] = useState(0);
-  const openMap = (tour?: { id?: string; plan: boolean }) => { setMapTour((m) => ({ id: tour?.id, plan: tour?.plan ?? false, key: m.key + 1 })); setMapOpen(true); };
+  const openMap = (tour?: { id?: string; plan: boolean; date?: string; accountIds?: string[] }) => { setMapTour((m) => ({ ...tour, plan: tour?.plan ?? false, key: m.key + 1 })); setMapOpen(true); };
   const [copilotOpen, setCopilotOpen] = useState(false);
   const pending = reports.filter((r) => r.status === 'bereit' || r.status === 'fehler').length;
 
@@ -71,7 +73,7 @@ export default function App() {
             {editing ? (
               <ReportEditor key={editing} reportId={editing} onBack={() => setEditing(undefined)} onNew={(m) => startVisit(m)} />
             ) : (
-              <HomePage onOpenReport={openReport} onStart={startVisit} onMap={() => openMap()} onOpenTour={(id) => openMap({ id, plan: true })} onNewTour={() => openMap({ plan: true })} tourRefresh={tourRefresh} />
+              <HomePage onOpenReport={openReport} onStart={startVisit} onMap={() => openMap()} onOpenTour={(id) => openMap({ id, plan: true })} onNewTour={() => openMap({ plan: true })} onWeek={() => setWeekOpen(true)} tourRefresh={tourRefresh} />
             )}
           </ErrorBoundary>
         </div>
@@ -96,6 +98,8 @@ export default function App() {
                 key={mapTour.key}
                 initialTourId={mapTour.id}
                 startInPlanning={mapTour.plan}
+                initialDate={mapTour.date}
+                initialAccountIds={mapTour.accountIds}
                 onTourSaved={() => setTourRefresh((n) => n + 1)}
                 onStart={(a, checkIn) => startVisit('spontaneous', a, `Spontanbesuch ${a.name}`, { checkIn })}
                 onOpenReport={openReport}
@@ -103,6 +107,15 @@ export default function App() {
             </ErrorBoundary>
           </div>
         </div>
+      )}
+
+      {weekOpen && (
+        <WeekPlanner
+          refresh={tourRefresh}
+          onClose={() => setWeekOpen(false)}
+          onOpenTour={(id) => openMap({ id, plan: true })}
+          onPlanDay={(date, accountIds) => openMap({ plan: true, date, accountIds })}
+        />
       )}
 
       <CopilotPanel open={copilotOpen} onClose={() => setCopilotOpen(false)} />

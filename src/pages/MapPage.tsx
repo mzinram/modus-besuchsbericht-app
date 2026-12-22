@@ -19,6 +19,10 @@ interface Props {
   initialTourId?: string;
   /** Direkt im Planungsmodus starten (z. B. „Neue Tour“) */
   startInPlanning?: boolean;
+  /** Tourdatum für eine neue Tour (aus dem Wochenplan) */
+  initialDate?: string;
+  /** Firmen, mit denen eine neue Tour startet (z. B. Termine eines Tages) */
+  initialAccountIds?: string[];
   /** Nach dem Speichern einer Tour (Liste auf der Startseite aktualisieren) */
   onTourSaved?: () => void;
 }
@@ -34,7 +38,7 @@ const maxTourStops = 10;
 interface RouteState { route?: DriveRoute; error?: string; busy: boolean }
 
 /** Karte mit Firmen in der Nähe – inkl. Navigation und spontanem Besuch. */
-export function MapPage({ onStart, onOpenReport, initialTourId, startInPlanning, onTourSaved }: Props) {
+export function MapPage({ onStart, onOpenReport, initialTourId, startInPlanning, initialDate, initialAccountIds, onTourSaved }: Props) {
   const { provider, position, positionError, locate, accounts, reports, mapKey, online } = useApp();
   const [radius, setRadius] = useState(appConfig.map.nearbyRadiusKm);
   const [filter, setFilter] = useState<Filter>('alle');
@@ -47,7 +51,7 @@ export function MapPage({ onStart, onOpenReport, initialTourId, startInPlanning,
   const [saveOpen, setSaveOpen] = useState(false);
   const [saveForm, setSaveForm] = useState({ name: '', date: todayIso() });
   const [saving, setSaving] = useState<{ busy: boolean; error?: string; done?: string }>({ busy: false });
-  const [tour, setTour] = useState<string[]>([]);
+  const [tour, setTour] = useState<string[]>(() => (initialAccountIds ?? []).slice(0, 10));
   const [fromMe, setFromMe] = useState(true);
   const [optimize, setOptimize] = useState(false);
   const [routeState, setRouteState] = useState<RouteState>({ busy: false });
@@ -187,7 +191,7 @@ export function MapPage({ onStart, onOpenReport, initialTourId, startInPlanning,
     setSaving({ busy: false });
     setSaveForm({
       name: tourMeta?.name ?? `Tour ${tourAccounts[0]?.city ?? tourAccounts[0]?.name ?? ''}`.trim(),
-      date: tourMeta?.date ?? todayIso(),
+      date: tourMeta?.date ?? initialDate ?? todayIso(),
     });
     setSaveOpen(true);
   };
@@ -254,7 +258,7 @@ export function MapPage({ onStart, onOpenReport, initialTourId, startInPlanning,
             <div className="route-head">
               <div>
                 <strong>{tourMeta ? tourMeta.name : 'Meine Tour'}</strong>
-                {tourMeta && <small className="tour-meta-line">{fmtDay(tourMeta.date)} · gespeichert</small>}
+                {tourMeta ? <small className="tour-meta-line">{fmtDay(tourMeta.date)} · gespeichert</small> : initialDate && <small className="tour-meta-line">für {fmtDay(initialDate)}</small>}
                 <small>
                   {routeState.busy ? 'Route wird berechnet …'
                     : route ? `${formatKm(route.distance)} · ${driveTime(route.duration)} Fahrzeit`

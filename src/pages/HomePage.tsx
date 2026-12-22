@@ -17,6 +17,7 @@ interface Props {
   onMap: () => void;
   onOpenTour: (id: string) => void;
   onNewTour: () => void;
+  onWeek: () => void;
   tourRefresh: number;
 }
 
@@ -28,7 +29,7 @@ const dayMonth = (iso: string) => {
 };
 const time = (iso: string) => new Date(iso).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
 
-export function HomePage({ onOpenReport, onStart, onMap, onOpenTour, onNewTour, tourRefresh }: Props) {
+export function HomePage({ onOpenReport, onStart, onMap, onOpenTour, onNewTour, onWeek, tourRefresh }: Props) {
   const { loading, plannedVisits, accounts, accountById, position, host, reports, questionnaires, provider, openRemoteReport, online } = useApp();
 
   // ---------- Berichte aus Dataverse ----------
@@ -254,7 +255,7 @@ export function HomePage({ onOpenReport, onStart, onMap, onOpenTour, onNewTour, 
             </section>
           )}
 
-          <TourList refresh={tourRefresh} onOpen={onOpenTour} onNew={onNewTour} />
+          <TourList refresh={tourRefresh} onOpen={onOpenTour} onNew={onNewTour} onWeek={onWeek} />
 
           <section className="card">
             <div className="panel-head">

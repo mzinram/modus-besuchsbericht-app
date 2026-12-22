@@ -152,11 +152,12 @@ export const dataverseProvider: DataProvider = {
   },
 
   /** Termine (appointments) von heute bis in 14 Tagen, deren "Bezug" eine Firma ist */
-  async getPlannedVisits() {
-    const start = new Date();
+  async getPlannedVisits(range) {
+    const start = range ? new Date(range.from) : new Date();
     start.setHours(0, 0, 0, 0);
-    const end = new Date(start);
-    end.setDate(end.getDate() + 15);
+    const end = range ? new Date(range.to) : new Date(start);
+    if (range) end.setHours(23, 59, 59, 999);
+    else end.setDate(end.getDate() + 15);
     const rows = await unwrap(
       client().retrieveMultipleRecordsAsync<Row>(cfg.appointments.dataSource, {
         select: ['activityid', 'subject', 'scheduledstart', '_regardingobjectid_value'],

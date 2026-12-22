@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { DirectionsRegular, AddRegular, ChevronRightRegular, VehicleCarRegular } from '@fluentui/react-icons';
+import { DirectionsRegular, AddRegular, CalendarLtrRegular, ChevronRightRegular, VehicleCarRegular } from '@fluentui/react-icons';
 import { useApp } from '../AppState';
 import type { TourSummary } from '../domain/types';
 import { Badge, Button, Spinner, cx, type Tone } from './ui';
@@ -23,7 +23,7 @@ const dayLabel = (iso: string) => {
 const hm = (min?: number) => (min == null ? '' : min < 60 ? `${Math.round(min)} Min.` : `${Math.floor(min / 60)} Std. ${Math.round(min % 60)} Min.`);
 
 /** Gespeicherte Touren auf der Startseite: anstehende zuerst, danach die letzten vergangenen */
-export function TourList({ refresh, onOpen, onNew }: { refresh: number; onOpen: (id: string) => void; onNew: () => void }) {
+export function TourList({ refresh, onOpen, onNew, onWeek }: { refresh: number; onOpen: (id: string) => void; onNew: () => void; onWeek: () => void }) {
   const { provider, online } = useApp();
   const [state, setState] = useState<{ key: number; tours?: TourSummary[]; error?: string }>();
   const [showAll, setShowAll] = useState(false);
@@ -49,7 +49,10 @@ export function TourList({ refresh, onOpen, onNew }: { refresh: number; onOpen: 
       <div className="panel-head">
         <div className="section-head">
           <div><h2>Touren</h2><p>{upcoming.length ? `${upcoming.length} anstehend` : 'Gespeicherte Routen'}</p></div>
-          <Button size="sm" variant="secondary" icon={<AddRegular />} onClick={onNew}>Neue Tour</Button>
+          <div className="tour-actions">
+            <Button size="sm" variant="secondary" icon={<CalendarLtrRegular />} onClick={onWeek}>Woche</Button>
+            <Button size="sm" variant="secondary" icon={<AddRegular />} onClick={onNew} aria-label="Neue Tour" />
+          </div>
         </div>
       </div>
       {!online && <p className="muted tour-empty">Touren sind nur online verfügbar.</p>}

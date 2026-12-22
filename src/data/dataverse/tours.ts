@@ -37,10 +37,10 @@ const toSummary = (r: Row): TourSummary => ({
 });
 
 /** Eigene Touren, neueste Tourtage zuerst */
-export async function listTours(): Promise<TourSummary[]> {
+export async function listTours(range?: { from: string; to: string }): Promise<TourSummary[]> {
   const rows = await unwrap(client().retrieveMultipleRecordsAsync<Row>('modus_tours', {
     select: summarySelect,
-    filter: 'statecode eq 0',
+    filter: `statecode eq 0${range ? ` and modus_datum ge ${range.from} and modus_datum le ${range.to}` : ''}`,
     orderBy: ['modus_datum desc', 'createdon desc'],
     top: 50,
   }));

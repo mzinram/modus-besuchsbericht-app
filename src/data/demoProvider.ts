@@ -17,9 +17,10 @@ const demoTours = new Map<string, Tour>();
 
 export const demoProvider: DataProvider = {
   mode: 'demo',
-  async listTours() {
+  async listTours(range) {
     await delay();
     return [...demoTours.values()]
+      .filter((t) => !range || (t.date >= range.from && t.date <= range.to))
       .sort((a, b) => b.date.localeCompare(a.date))
       .map((t) => ({ id: t.id!, name: t.name, date: t.date, status: t.status, stopCount: t.stops.length, distanceKm: t.distanceKm, durationMinutes: t.durationMinutes }));
   },
@@ -90,9 +91,9 @@ export const demoProvider: DataProvider = {
       (a) => a.latitude != null && a.longitude != null && distanceKm(lat, lng, a.latitude, a.longitude) <= radiusKm,
     );
   },
-  async getPlannedVisits() {
+  async getPlannedVisits(range) {
     await delay();
-    return demoPlannedVisits;
+    return range ? demoPlannedVisits.filter((v) => { const d = new Date(v.start); return d >= new Date(range.from) && d <= new Date(new Date(range.to).getTime() + 86399999); }) : demoPlannedVisits;
   },
   async getQuestionnaires() {
     await delay();
