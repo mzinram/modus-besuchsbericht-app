@@ -23,7 +23,7 @@ const dayLabel = (iso: string) => {
 const hm = (min?: number) => (min == null ? '' : min < 60 ? `${Math.round(min)} Min.` : `${Math.floor(min / 60)} Std. ${Math.round(min % 60)} Min.`);
 
 /** Gespeicherte Touren auf der Startseite: anstehende zuerst, danach die letzten vergangenen */
-export function TourList({ refresh, onOpen, onNew, onWeek }: { refresh: number; onOpen: (id: string) => void; onNew: () => void; onWeek: () => void }) {
+export function TourList({ refresh, onOpen, onNew, onWeek, limit = 4 }: { refresh: number; onOpen: (id: string) => void; onNew: () => void; onWeek: () => void; limit?: number }) {
   const { provider, online } = useApp();
   const [state, setState] = useState<{ key: number; tours?: TourSummary[]; error?: string }>();
   const [showAll, setShowAll] = useState(false);
@@ -42,7 +42,7 @@ export function TourList({ refresh, onOpen, onNew, onWeek }: { refresh: number; 
   const upcoming = all.filter((x) => x.date >= t).sort((a, b) => a.date.localeCompare(b.date));
   const past = all.filter((x) => x.date < t);
   const list = [...upcoming, ...past];
-  const shown = showAll ? list : list.slice(0, 4);
+  const shown = showAll ? list : list.slice(0, limit);
 
   return (
     <section className="card">
@@ -77,7 +77,7 @@ export function TourList({ refresh, onOpen, onNew, onWeek }: { refresh: number; 
           <ChevronRightRegular className="chev" />
         </button>
       ))}
-      {list.length > 4 && <Button size="sm" variant="ghost" onClick={() => setShowAll((v) => !v)}>{showAll ? 'Weniger anzeigen' : `Alle ${list.length} Touren`}</Button>}
+      {list.length > limit && <Button size="sm" variant="ghost" onClick={() => setShowAll((v) => !v)}>{showAll ? 'Weniger anzeigen' : `Alle ${list.length} Touren`}</Button>}
     </section>
   );
 }

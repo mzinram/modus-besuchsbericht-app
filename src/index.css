@@ -339,7 +339,7 @@ svg { flex-shrink: 0; }
 .start-arrow { margin-left: auto; color: var(--muted); font-size: 20px; transition: transform .15s; }
 .start-card:hover .start-arrow { transform: translateX(3px); color: var(--navy); }
 
-.home-grid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 24px; align-items: start; }
+.home-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: start; }
 .stack { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
 
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); box-shadow: var(--shadow-sm); }
@@ -982,3 +982,41 @@ input[type="range"] { width: 100%; accent-color: var(--navy); }
 .draft .visit-main strong .reason-badge { margin-left: 6px; vertical-align: 1px; }
 .aside-row span:has(> .reason-badge) { overflow: visible; max-width: none; text-overflow: clip; }
 .aside-row span.reason-badge { max-width: none; overflow: visible; font-weight: 600; }
+
+/* Funktionsleiste + Seitenpanel (Startseite) */
+.func-bar { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 24px; }
+.func-tile { --fc: var(--navy); display: flex; align-items: center; gap: 12px; min-width: 0; padding: 14px 14px 14px 16px; border: 1px solid var(--border); border-radius: 16px; background: #fff; box-shadow: var(--shadow-sm, 0 1px 2px rgba(0,0,0,.04)); font: inherit; color: inherit; text-align: left; cursor: pointer; transition: transform .15s, box-shadow .15s, border-color .15s; }
+.func-tile:hover { transform: translateY(-1px); box-shadow: var(--shadow); border-color: color-mix(in srgb, var(--fc) 35%, #fff); }
+.func-tile.on { border-color: var(--fc); }
+.ft-weiter { --fc: var(--orange); }
+.ft-touren { --fc: var(--magenta, #A51164); }
+.ft-termine { --fc: var(--navy); }
+.ft-naehe { --fc: #10a1a1; }
+.func-icon { position: relative; flex: none; width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; font-size: 22px; color: var(--fc); background: color-mix(in srgb, var(--fc) 12%, #fff); }
+.func-icon b { position: absolute; top: -6px; right: -6px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--fc); color: #fff; font-size: 11px; line-height: 20px; text-align: center; border: 2px solid #fff; }
+.func-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.func-text strong { color: var(--navy); font-size: 15px; }
+.func-text small { color: var(--muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.func-tile .chev { flex: none; color: var(--muted); }
+
+.func-sheet-root { position: fixed; inset: 0; z-index: 1000; }
+.func-backdrop { position: absolute; inset: 0; background: rgba(2,15,39,.4); backdrop-filter: blur(2px); animation: fade .2s; }
+.func-sheet { position: absolute; top: 0; right: 0; bottom: 0; width: min(560px, 100%); display: flex; flex-direction: column; background: var(--bg); box-shadow: -12px 0 40px rgba(2,15,39,.25); animation: sheet-in .25s cubic-bezier(.2,.8,.2,1); }
+@keyframes sheet-in { from { transform: translateX(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+.func-tabs { display: flex; align-items: center; gap: 4px; padding: 12px 8px 0 12px; border-bottom: 1px solid var(--border); background: #fff; }
+.func-tab-scroll { flex: 1; min-width: 0; display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+.func-tab-scroll > button { position: relative; display: flex; align-items: center; gap: 6px; padding: 10px 10px 12px; border: 0; border-bottom: 3px solid transparent; background: none; font: inherit; font-size: 13.5px; font-weight: 600; color: var(--muted); cursor: pointer; white-space: nowrap; }
+.func-tab-scroll > button svg { font-size: 18px; }
+.func-tab-scroll > button.on { color: var(--navy); border-bottom-color: var(--orange); }
+.func-tab-scroll > button b { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--orange); color: #fff; font-size: 11px; line-height: 18px; text-align: center; }
+.func-close { flex: none; margin-bottom: 6px; }
+.func-body { flex: 1; overflow: auto; padding: 16px; }
+.func-body > .card { box-shadow: none; }
+@media (max-width: 980px) { .func-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) {
+  .func-bar { gap: 10px; }
+  .func-tile { padding: 12px; gap: 10px; }
+  .func-tile .chev, .func-text small { display: none; }
+  .func-icon { width: 36px; height: 36px; font-size: 19px; }
+  .func-tab-scroll > button span { display: none; }
+}

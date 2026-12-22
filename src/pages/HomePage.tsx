@@ -1,14 +1,15 @@
+import type React from 'react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { LocationCheckmarkRegular,
   ClipboardTaskListLtrRegular, PersonWalkingRegular, ArrowRightRegular, SearchRegular, ArrowClockwiseRegular,
   CalendarLtrRegular, PersonRegular, LocationRegular, ChevronRightRegular, DocumentEditRegular, CallRegular,
-  DocumentAddRegular, MapRegular, CloudArrowUpRegular, ErrorCircleRegular, BuildingRegular,
+  DocumentAddRegular, MapRegular, CloudArrowUpRegular, ErrorCircleRegular, BuildingRegular, DirectionsRegular, DismissRegular,
 } from '@fluentui/react-icons';
 import { useApp, type NewReportOptions } from '../AppState';
 import { NavigateButton } from '../components/NavigateButton';
 import { TourList } from '../components/TourList';
 import { ReasonBadge } from '../components/ReasonBadge';
-import { Badge, Button, EmptyState, LinkButton, Notice, Segmented, Spinner, TextInput } from '../components/ui';
+import { Badge, Button, EmptyState, LinkButton, Notice, Segmented, Spinner, TextInput, cx } from '../components/ui';
 import { distanceKm, formatAddress, formatDistance, multiStopRouteUrl } from '../lib/geo';
 import type { Account, RemoteReportSummary, VisitMode, VisitReport } from '../domain/types';
 
@@ -23,6 +24,7 @@ interface Props {
 }
 
 type Tab = 'alle' | 'mit' | 'ohne';
+type Panel = 'weiter' | 'touren' | 'termine' | 'naehe';
 
 const dayMonth = (iso: string) => {
   const d = new Date(iso);
@@ -106,7 +108,7 @@ export function HomePage({ onOpenReport, onStart, onMap, onOpenTour, onNewTour, 
             .filter((a) => a.latitude != null && a.longitude != null)
             .map((a) => ({ a, d: distanceKm(position.latitude, position.longitude, a.latitude!, a.longitude!) }))
             .sort((x, y) => x.d - y.d)
-            .slice(0, 4)
+            .slice(0, 10)
         : [],
     [accounts, position],
   );
@@ -127,6 +129,25 @@ export function HomePage({ onOpenReport, onStart, onMap, onOpenTour, onNewTour, 
   const hour = new Date().getHours();
   const greeting = hour < 11 ? 'Guten Morgen' : hour < 18 ? 'Hallo' : 'Guten Abend';
   const firstName = host.userName?.split(' ')[0];
+
+  // ---------- Funktionspanel ----------
+  const [panel, setPanel] = useState<Panel>();
+  useEffect(() => {
+    if (!panel) return;
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && setPanel(undefined);
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [panel]);
+  const nextVisit = visits[0];
+  const panels: { id: Panel; label: string; hint: string; icon: React.ReactNode; count?: number }[] = [
+    { id: 'weiter', label: 'Weiterarbeiten', icon: <DocumentEditRegular />, count: open_.length,
+      hint: open_.length ? `${open_.length} offene${open_.length === 1 ? 'r' : ''} Entw${open_.length === 1 ? 'urf' : 'ürfe'}` : 'Keine offenen Entwürfe' },
+    { id: 'touren', label: 'Touren', icon: <DirectionsRegular />, hint: 'Planen, Woche, gespeicherte Routen' },
+    { id: 'termine', label: 'Termine', icon: <CalendarLtrRegular />, count: today.length,
+      hint: nextVisit ? `Nächster: ${new Date(nextVisit.start).toDateString() === todayKey ? time(nextVisit.start) : dayMonth(nextVisit.start).day + '. ' + dayMonth(nextVisit.start).month} · ${nextVisit.account.name}` : 'Keine Termine in 14 Tagen' },
+    { id: 'naehe', label: 'In der Nähe', icon: <LocationRegular />,
+      hint: nearby[0] ? `${nearby[0].a.name} · ${formatDistance(nearby[0].d)}` : position ? 'Keine Firma mit Koordinaten' : 'Standort nicht freigegeben' },
+  ];
 
   if (loading) return <div className="page-loading"><Spinner size="lg" label="Lade Daten aus MODUS Master…" /></div>;
 
@@ -157,6 +178,16 @@ export function HomePage({ onOpenReport, onStart, onMap, onOpenTour, onNewTour, 
           <div><h3>Spontanbesuch starten</h3><p>Kurz vorbeigeschaut? In einer Minute festgehalten</p></div>
           <ArrowRightRegular className="start-arrow" />
         </button>
+      </div>
+
+      <div className="func-bar" role="toolbar" aria-label="Funktionen">
+        {panels.map((x) => (
+          <button key={x.id} type="button" className={cx('func-tile', `ft-${x.id}`, panel === x.id && 'on')} onClick={() => setPanel(x.id)} aria-haspopup="dialog">
+            <span className="func-icon">{x.icon}{x.count != null && x.count > 0 && <b>{x.count}</b>}</span>
+            <span className="func-text"><strong>{x.label}</strong><small>{x.hint}</small></span>
+            <ChevronRightRegular className="chev" />
+          </button>
+        ))}
       </div>
 
       <div className="home-grid">
@@ -233,11 +264,28 @@ export function HomePage({ onOpenReport, onStart, onMap, onOpenTour, onNewTour, 
           )}
         </section>
 
-        <div className="stack">
-          {open_.length > 0 && (
+      </div>
+
+      {panel && (
+        <div className="func-sheet-root" role="dialog" aria-modal="true" aria-label={panels.find((x) => x.id === panel)?.label}>
+          <div className="func-backdrop" onClick={() => setPanel(undefined)} />
+          <aside className="func-sheet">
+            <nav className="func-tabs">
+              <div className="func-tab-scroll">
+              {panels.map((x) => (
+                <button key={x.id} type="button" className={cx(panel === x.id && 'on')} onClick={() => setPanel(x.id)}>
+                  {x.icon}<span>{x.label}</span>{x.count != null && x.count > 0 && <b>{x.count}</b>}
+                </button>
+              ))}
+              </div>
+              <Button variant="ghost" icon={<DismissRegular />} onClick={() => setPanel(undefined)} aria-label="Schließen" className="func-close" />
+            </nav>
+            <div className="func-body">
+              {panel === 'weiter' && (
             <section className="card">
               <div className="panel-head"><div className="section-head"><h2>Weiterarbeiten</h2><Badge tone="warning">{open_.length}</Badge></div></div>
-              {open_.slice(0, 6).map((r) => {
+              {open_.length === 0 && <EmptyState icon={<DocumentEditRegular />} title="Alles erledigt">Keine offenen Entwürfe – neue Besuche erscheinen hier, bis sie im CRM sind.</EmptyState>}
+              {open_.map((r) => {
                 const p = progress(r);
                 return (
                   <button key={r.id} className="draft" onClick={() => onOpenReport(r.id)}>
@@ -259,11 +307,10 @@ export function HomePage({ onOpenReport, onStart, onMap, onOpenTour, onNewTour, 
                 );
               })}
             </section>
-          )}
-
-          <TourList refresh={tourRefresh} onOpen={onOpenTour} onNew={onNewTour} onWeek={onWeek} />
-
-          <section className="card">
+              )}
+              {panel === 'touren' && <TourList refresh={tourRefresh} onOpen={onOpenTour} onNew={onNewTour} onWeek={onWeek} limit={50} />}
+              {panel === 'termine' && (
+            <section className="card">
             <div className="panel-head">
               <div className="section-head">
                 <div><h2>Termine</h2><p>Heute und die nächsten 14 Tage</p></div>
@@ -275,7 +322,7 @@ export function HomePage({ onOpenReport, onStart, onMap, onOpenTour, onNewTour, 
             {visits.length === 0 ? (
               <EmptyState icon={<CalendarLtrRegular />} title="Keine Termine geplant">Termine mit Firmenbezug aus dem CRM erscheinen hier.</EmptyState>
             ) : (
-              visits.slice(0, 6).map((v) => {
+              visits.map((v) => {
                 const isToday = new Date(v.start).toDateString() === todayKey;
                 const dm = dayMonth(v.start);
                 return (
@@ -295,8 +342,8 @@ export function HomePage({ onOpenReport, onStart, onMap, onOpenTour, onNewTour, 
               })
             )}
           </section>
-
-          {nearby.length > 0 && (
+              )}
+              {panel === 'naehe' && (
             <section className="card">
               <div className="panel-head">
                 <div className="section-head">
@@ -304,6 +351,7 @@ export function HomePage({ onOpenReport, onStart, onMap, onOpenTour, onNewTour, 
                   <Button size="sm" variant="ghost" icon={<MapRegular />} onClick={onMap}>Karte</Button>
                 </div>
               </div>
+              {!position && <EmptyState icon={<LocationRegular />} title="Standort unbekannt">Bitte die Standortfreigabe erlauben, dann erscheinen hier die nächsten Firmen.</EmptyState>}
               {nearby.map(({ a, d }) => (
                 <div key={a.id} className="appt">
                   <span className="time-tile"><strong style={{ fontSize: 14 }}>{formatDistance(d)}</strong><span>entfernt</span></span>
@@ -316,9 +364,11 @@ export function HomePage({ onOpenReport, onStart, onMap, onOpenTour, onNewTour, 
                 </div>
               ))}
             </section>
-          )}
+              )}
+            </div>
+          </aside>
         </div>
-      </div>
+      )}
     </>
   );
 }
