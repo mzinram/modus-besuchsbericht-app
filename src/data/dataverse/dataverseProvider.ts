@@ -7,6 +7,7 @@ import { dataSourcesInfo } from './dataSourcesInfo';
 import { createCrmItem, getActivities, getEmailHeader, searchUsers } from './crmItems';
 import { getSharePointUrl } from './sharePoint';
 import { getCustomerOverview } from './customer360';
+import { deleteTour, listTours, loadTour, saveTour } from './tours';
 
 type Row = Record<string, unknown>;
 
@@ -272,6 +273,10 @@ export const dataverseProvider: DataProvider = {
   getEmailHeader,
   getSharePointUrl,
   getCustomerOverview,
+  listTours,
+  loadTour,
+  saveTour,
+  deleteTour,
 
   /** Aktueller Wert hat Vorrang vor dem Standardwert der Definition */
   async getEnvironmentVariable(schemaName) {

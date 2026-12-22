@@ -618,7 +618,7 @@ input[type="range"] { width: 100%; accent-color: var(--navy); }
 .route-stop.origin .route-index { background: #1d7fe0; font-size: 14px; }
 .route-actions { display: flex; flex: none; }
 .route-actions .btn { width: 30px; height: 30px; padding: 0; }
-.route-foot { display: flex; gap: 8px; justify-content: space-between; }
+.route-foot { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; }
 .tour-mark { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; border: 1.5px dashed var(--border); color: var(--muted); font-size: 13px; font-weight: 700; }
 .tour-mark.on { border: 0; background: var(--magenta); color: #fff; }
 .map-me { width: 18px; height: 18px; border-radius: 50%; background: #1d7fe0; border: 3px solid #fff; box-shadow: 0 0 0 7px rgba(29,127,224,.22); }
@@ -895,3 +895,21 @@ input[type="range"] { width: 100%; accent-color: var(--navy); }
   .co-head h2 { font-size: 18px; }
   .co-logo { display: none; }
 }
+
+/* Touren */
+.tour-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 4px; border: 0; border-top: 1px solid var(--border); background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.tour-row:hover { background: #f6f8fb; }
+.tour-row.past { opacity: .7; }
+.tour-day { flex: none; min-width: 74px; text-align: center; font-size: 12px; font-weight: 700; color: var(--navy); background: #e8eef6; border-radius: 10px; padding: 6px 8px; }
+.tour-row.today .tour-day { background: var(--orange); color: #fff; }
+.tour-car { color: var(--orange); font-size: 20px; flex: none; }
+.tour-empty { margin: 8px 0 4px; font-size: 13px; }
+.tour-empty-cta { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px; border: 1px dashed var(--border-strong, #c9d2de); border-radius: 12px; background: #f8fafc; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.tour-empty-cta svg { font-size: 24px; color: var(--navy-500); flex: none; }
+.tour-empty-cta span { display: flex; flex-direction: column; }
+.tour-empty-cta small { color: var(--muted); font-size: 12.5px; }
+.tour-meta-line { display: block; color: var(--orange) !important; font-weight: 600; }
+.route-foot .grow { flex: 1; }
+.route-stop strong .badge { margin-left: 6px; vertical-align: middle; }
+.tour-save { display: flex; flex-direction: column; gap: 4px; }
+.tour-save p { font-size: 13px; margin: 4px 0 0; }

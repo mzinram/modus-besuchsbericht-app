@@ -1,4 +1,4 @@
-import type { Account, Contact, CreatedCrmItem, CrmActivity, CrmUser, NewCrmItem, PlannedVisit, Questionnaire, RemoteReportSummary, VisitReport, EmailHeader, CustomerOverview } from '../domain/types';
+import type { Account, Contact, CreatedCrmItem, CrmActivity, CrmUser, NewCrmItem, PlannedVisit, Questionnaire, RemoteReportSummary, VisitReport, EmailHeader, CustomerOverview, Tour, TourSummary } from '../domain/types';
 
 export interface SubmitResult {
   remoteId: string;
@@ -41,6 +41,12 @@ export interface DataProvider {
   createCrmItem(item: NewCrmItem): Promise<CreatedCrmItem>;
   /** Kundenübersicht: Stammdaten, Verkaufschancen, Tickets, letzte Besuche */
   getCustomerOverview(accountId: string): Promise<CustomerOverview>;
+  /** Gespeicherte Touren (neueste Tourtage zuerst) */
+  listTours(): Promise<TourSummary[]>;
+  loadTour(id: string): Promise<Tour>;
+  /** Anlegen oder aktualisieren; liefert die ID */
+  saveTour(tour: Tour): Promise<string>;
+  deleteTour(id: string): Promise<void>;
   /** SharePoint-Ablage der Firma (wie das iFrame im CRM-Formular) */
   getSharePointUrl(accountId: string): Promise<string>;
   /** Wert einer Umgebungsvariablen (Power Platform), z. B. den Azure-Maps-Schlüssel */

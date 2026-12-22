@@ -14,6 +14,10 @@ export default function App() {
   const { online, network, offlineMode, setOfflineMode, provider, reports, loadErrors, host, createReport, syncAll } = useApp();
   const [editing, setEditing] = useState<string>();
   const [mapOpen, setMapOpen] = useState(false);
+  /** Karte mit gespeicherter Tour bzw. direkt im Planungsmodus öffnen */
+  const [mapTour, setMapTour] = useState<{ id?: string; plan: boolean; key: number }>({ plan: false, key: 0 });
+  const [tourRefresh, setTourRefresh] = useState(0);
+  const openMap = (tour?: { id?: string; plan: boolean }) => { setMapTour((m) => ({ id: tour?.id, plan: tour?.plan ?? false, key: m.key + 1 })); setMapOpen(true); };
   const [copilotOpen, setCopilotOpen] = useState(false);
   const pending = reports.filter((r) => r.status === 'bereit' || r.status === 'fehler').length;
 
@@ -67,7 +71,7 @@ export default function App() {
             {editing ? (
               <ReportEditor key={editing} reportId={editing} onBack={() => setEditing(undefined)} onNew={(m) => startVisit(m)} />
             ) : (
-              <HomePage onOpenReport={openReport} onStart={startVisit} onMap={() => setMapOpen(true)} />
+              <HomePage onOpenReport={openReport} onStart={startVisit} onMap={() => openMap()} onOpenTour={(id) => openMap({ id, plan: true })} onNewTour={() => openMap({ plan: true })} tourRefresh={tourRefresh} />
             )}
           </ErrorBoundary>
         </div>
@@ -75,7 +79,7 @@ export default function App() {
 
       {/* Schwebende Schnellzugriffe */}
       <div className="fabs">
-        <button className="fab fab-map" onClick={() => setMapOpen(true)} aria-label="Firmen in der Nähe">
+        <button className="fab fab-map" onClick={() => openMap()} aria-label="Firmen in der Nähe">
           <MapRegular /><span>Firmen in der Nähe</span>
         </button>
         <button className="fab fab-copilot" onClick={() => setCopilotOpen(true)} aria-label="Copilot">
@@ -88,7 +92,14 @@ export default function App() {
           <div className="overlay-panel">
             <Button className="overlay-close" variant="secondary" pill icon={<DismissRegular />} onClick={() => setMapOpen(false)} aria-label="Karte schließen" />
             <ErrorBoundary title="Die Karte konnte nicht angezeigt werden">
-              <MapPage onStart={(a, checkIn) => startVisit('spontaneous', a, `Spontanbesuch ${a.name}`, { checkIn })} onOpenReport={openReport} />
+              <MapPage
+                key={mapTour.key}
+                initialTourId={mapTour.id}
+                startInPlanning={mapTour.plan}
+                onTourSaved={() => setTourRefresh((n) => n + 1)}
+                onStart={(a, checkIn) => startVisit('spontaneous', a, `Spontanbesuch ${a.name}`, { checkIn })}
+                onOpenReport={openReport}
+              />
             </ErrorBoundary>
           </div>
         </div>

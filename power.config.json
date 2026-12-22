@@ -117,6 +117,16 @@
           "entitySetName": "incidents",
           "logicalName": "incident",
           "isHidden": false
+        },
+        "touren": {
+          "entitySetName": "modus_tours",
+          "logicalName": "modus_tour",
+          "isHidden": false
+        },
+        "tour_stopps": {
+          "entitySetName": "modus_tourstopps",
+          "logicalName": "modus_tourstopp",
+          "isHidden": false
         }
       },
       "environmentVariableName": ""

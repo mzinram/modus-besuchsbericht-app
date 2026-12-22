@@ -1,21 +1,30 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   LocationRegular, SearchRegular, PersonWalkingRegular, CallRegular, DirectionsRegular, DismissRegular, DocumentEditRegular,
-  ArrowUpRegular, ArrowDownRegular, LocationCheckmarkRegular, AddRegular, CheckmarkRegular, VehicleCarRegular,
+  ArrowUpRegular, ArrowDownRegular, LocationCheckmarkRegular, AddRegular, CheckmarkRegular, VehicleCarRegular, SaveRegular,
 } from '@fluentui/react-icons';
 import { useApp } from '../AppState';
 import { AccountMap } from '../components/AccountMap';
 import { NavigateButton } from '../components/NavigateButton';
-import { Avatar, Badge, Button, EmptyState, LinkButton, Notice, Segmented, TextInput, cx } from '../components/ui';
+import { Avatar, Badge, Button, Dialog, EmptyState, Field, LinkButton, Notice, Segmented, Spinner, TextInput, cx } from '../components/ui';
 import { appConfig } from '../config/appConfig';
 import { distanceKm, formatAddress, formatDistance, orderByNearestNeighbour } from '../lib/geo';
 import { drive, driveTime, formatKm, tourNavigationUrl, type DriveRoute, type Stop } from '../lib/routing';
-import type { Account } from '../domain/types';
+import type { Account, Tour } from '../domain/types';
 
 interface Props {
   onStart: (a: Account, checkIn?: boolean) => void;
   onOpenReport: (id: string) => void;
+  /** Gespeicherte Tour öffnen (aus der Tourliste der Startseite) */
+  initialTourId?: string;
+  /** Direkt im Planungsmodus starten (z. B. „Neue Tour“) */
+  startInPlanning?: boolean;
+  /** Nach dem Speichern einer Tour (Liste auf der Startseite aktualisieren) */
+  onTourSaved?: () => void;
 }
+
+const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const fmtDay = (iso: string) => (iso ? new Date(`${iso}T12:00:00`).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' }) : '');
 
 type Filter = 'alle' | 'kunde' | 'interessent';
 const maxRadius = 300;
@@ -25,17 +34,40 @@ const maxTourStops = 10;
 interface RouteState { route?: DriveRoute; error?: string; busy: boolean }
 
 /** Karte mit Firmen in der Nähe – inkl. Navigation und spontanem Besuch. */
-export function MapPage({ onStart, onOpenReport }: Props) {
-  const { provider, position, positionError, locate, accounts, reports, mapKey } = useApp();
+export function MapPage({ onStart, onOpenReport, initialTourId, startInPlanning, onTourSaved }: Props) {
+  const { provider, position, positionError, locate, accounts, reports, mapKey, online } = useApp();
   const [radius, setRadius] = useState(appConfig.map.nearbyRadiusKm);
   const [filter, setFilter] = useState<Filter>('alle');
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<Account>();
-  const [planning, setPlanning] = useState(false);
+  const [planning, setPlanning] = useState(!!startInPlanning || !!initialTourId);
+  /** Gespeicherte Tour (Kopf) – leer = neue, noch nicht gespeicherte Tour */
+  const [tourMeta, setTourMeta] = useState<{ id?: string; name: string; date: string; status: Tour['status']; stopStatus: Record<string, Tour['stops'][number]> }>();
+  const [tourLoad, setTourLoad] = useState<{ busy: boolean; error?: string }>({ busy: !!initialTourId });
+  const [saveOpen, setSaveOpen] = useState(false);
+  const [saveForm, setSaveForm] = useState({ name: '', date: todayIso() });
+  const [saving, setSaving] = useState<{ busy: boolean; error?: string; done?: string }>({ busy: false });
   const [tour, setTour] = useState<string[]>([]);
   const [fromMe, setFromMe] = useState(true);
   const [optimize, setOptimize] = useState(false);
   const [routeState, setRouteState] = useState<RouteState>({ busy: false });
+
+  // Gespeicherte Tour laden
+  useEffect(() => {
+    if (!initialTourId) return;
+    let cancelled = false;
+    provider.loadTour(initialTourId)
+      .then((t) => {
+        if (cancelled) return;
+        setTour(t.stops.map((x) => x.accountId).filter((x): x is string => !!x));
+        setFromMe(t.startLat != null);
+        setOptimize(false);
+        setTourMeta({ id: t.id, name: t.name, date: t.date, status: t.status, stopStatus: Object.fromEntries(t.stops.filter((x) => x.accountId).map((x) => [x.accountId!, x])) });
+        setTourLoad({ busy: false });
+      })
+      .catch((e: Error) => !cancelled && setTourLoad({ busy: false, error: e.message }));
+    return () => { cancelled = true; };
+  }, [provider, initialTourId]);
 
   // Umkreis: aus den bereits geladenen Firmen berechnen (zuverlässig, sofort) und um die
   // Dataverse-Abfrage ergänzen, falls dort weitere Firmen liegen. Fehler der Abfrage stören nicht.
@@ -151,6 +183,51 @@ export function MapPage({ onStart, onOpenReport }: Props) {
   const route = routeState.route;
   const legs = route?.legs ?? [];
 
+  const openSave = () => {
+    setSaving({ busy: false });
+    setSaveForm({
+      name: tourMeta?.name ?? `Tour ${tourAccounts[0]?.city ?? tourAccounts[0]?.name ?? ''}`.trim(),
+      date: tourMeta?.date ?? todayIso(),
+    });
+    setSaveOpen(true);
+  };
+  const saveTour = async () => {
+    if (!saveForm.name.trim()) { setSaving({ busy: false, error: 'Bitte einen Namen angeben.' }); return; }
+    setSaving({ busy: true });
+    const t: Tour = {
+      id: tourMeta?.id,
+      name: saveForm.name.trim(),
+      date: saveForm.date || todayIso(),
+      status: tourMeta?.status ?? 'geplant',
+      startLabel: fromMe && position ? 'Mein Standort' : undefined,
+      startLat: fromMe && position ? position.latitude : undefined,
+      startLon: fromMe && position ? position.longitude : undefined,
+      optimized: optimize,
+      distanceKm: route ? route.distance / 1000 : undefined,
+      durationMinutes: route ? route.duration / 60 : undefined,
+      navigationUrl: stops.length >= 2 ? tourNavigationUrl(stops) : undefined,
+      stops: tourAccounts.map((a, i) => {
+        const leg = legs[i + origin.length - 1];
+        const prev = tourMeta?.stopStatus[a.id];
+        return {
+          order: i + 1, accountId: a.id, name: a.name, address: formatAddress(a) || undefined, lat: a.latitude, lon: a.longitude,
+          legMinutes: leg ? leg.duration / 60 : undefined, legKm: leg ? leg.distance / 1000 : undefined,
+          status: prev?.status ?? 'offen', visitReportId: prev?.visitReportId,
+        };
+      }),
+    };
+    try {
+      const id = await provider.saveTour(t);
+      setTourMeta({ id, name: t.name, date: t.date, status: t.status, stopStatus: Object.fromEntries(t.stops.map((x) => [x.accountId!, x])) });
+      setSaving({ busy: false, done: tourMeta?.id ? 'Tour aktualisiert' : 'Tour gespeichert' });
+      setSaveOpen(false);
+      onTourSaved?.();
+    } catch (e) {
+      setSaving({ busy: false, error: (e as Error).message });
+    }
+  };
+  const newTour = () => { setTour([]); setTourMeta(undefined); setSaving({ busy: false }); setOptimize(false); };
+
   const draft = selected && reports.find((r) => r.accountId === selected.id && r.status !== 'synchronisiert');
   const counts = {
     alle: source.length,
@@ -176,7 +253,8 @@ export function MapPage({ onStart, onOpenReport }: Props) {
           <div className="card route-panel">
             <div className="route-head">
               <div>
-                <strong>Meine Tour</strong>
+                <strong>{tourMeta ? tourMeta.name : 'Meine Tour'}</strong>
+                {tourMeta && <small className="tour-meta-line">{fmtDay(tourMeta.date)} · gespeichert</small>}
                 <small>
                   {routeState.busy ? 'Route wird berechnet …'
                     : route ? `${formatKm(route.distance)} · ${driveTime(route.duration)} Fahrzeit`
@@ -192,6 +270,9 @@ export function MapPage({ onStart, onOpenReport }: Props) {
               <label className="check"><input type="checkbox" checked={fromMe} onChange={(e) => { setFromMe(e.target.checked); if (e.target.checked && !position) void locate(); }} />Start an meinem Standort</label>
               {mapKey && <label className="check"><input type="checkbox" checked={optimize} disabled={stops.length < 4} onChange={(e) => setOptimize(e.target.checked)} />Reihenfolge optimieren</label>}
             </div>
+            {tourLoad.busy && <Spinner size="sm" label="Tour wird geladen …" />}
+            {tourLoad.error && <Notice tone="danger" title="Tour konnte nicht geladen werden">{tourLoad.error}</Notice>}
+            {saving.done && <Notice tone="success">{saving.done}</Notice>}
             {routeState.error && <Notice tone="warning">{routeState.error}</Notice>}
             <ol className="route-stops">
               {fromMe && (
@@ -206,7 +287,7 @@ export function MapPage({ onStart, onOpenReport }: Props) {
                   <li key={a.id} className="route-stop">
                     <span className="route-index">{i + 1}</span>
                     <span className="info">
-                      <strong>{a.name}</strong>
+                      <strong>{a.name}{tourMeta?.stopStatus[a.id]?.status === 'besucht' && <Badge tone="success">besucht</Badge>}</strong>
                       <small>{[leg && `Anfahrt ${driveTime(leg.duration)} (${formatKm(leg.distance)})`, a.city].filter(Boolean).join(' · ')}</small>
                     </span>
                     <span className="route-actions">
@@ -221,7 +302,13 @@ export function MapPage({ onStart, onOpenReport }: Props) {
             <div className="route-foot">
               <Button size="sm" variant="secondary" icon={<AddRegular />} disabled={tour.length >= maxTourStops || !list.length} onClick={suggestNearest}>Nächste aus der Liste</Button>
               {tour.length > 0 && <Button size="sm" variant="ghost" onClick={() => setTour([])}>Leeren</Button>}
+              <span className="grow" />
+              {tourMeta && <Button size="sm" variant="ghost" icon={<AddRegular />} onClick={newTour}>Neue Tour</Button>}
+              <Button size="sm" variant="primary" icon={<SaveRegular />} disabled={!tourAccounts.length || !online || routeState.busy} onClick={openSave}>
+                {tourMeta?.id ? 'Speichern' : 'Tour speichern'}
+              </Button>
             </div>
+            {!online && <small className="muted">Speichern ist nur online möglich.</small>}
             {tour.length >= maxTourStops && <small className="muted">Höchstens {maxTourStops} Firmen pro Tour.</small>}
           </div>
         )}
@@ -322,6 +409,24 @@ export function MapPage({ onStart, onOpenReport }: Props) {
           </div>
         )}
       </div>
+      <Dialog
+        open={saveOpen}
+        title={tourMeta?.id ? 'Tour aktualisieren' : 'Tour speichern'}
+        onClose={() => setSaveOpen(false)}
+        actions={
+          <>
+            <Button variant="ghost" onClick={() => setSaveOpen(false)}>Abbrechen</Button>
+            <Button variant="primary" icon={<SaveRegular />} busy={saving.busy} onClick={saveTour}>Speichern</Button>
+          </>
+        }
+      >
+        <div className="tour-save">
+          <Field label="Name der Tour" required>{(id) => <TextInput id={id} value={saveForm.name} onChange={(e) => setSaveForm((f) => ({ ...f, name: e.target.value }))} autoFocus />}</Field>
+          <Field label="Tourdatum">{(id) => <TextInput id={id} type="date" value={saveForm.date} onChange={(e) => setSaveForm((f) => ({ ...f, date: e.target.value }))} />}</Field>
+          <p className="muted">{tourAccounts.length} Stopp{tourAccounts.length === 1 ? '' : 's'}{route ? ` · ${formatKm(route.distance)} · ${driveTime(route.duration)}` : ''} – gespeichert in Dataverse (Tabelle „Tour“).</p>
+          {saving.error && <Notice tone="danger">{saving.error}</Notice>}
+        </div>
+      </Dialog>
     </div>
   );
 }

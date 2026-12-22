@@ -21,6 +21,8 @@ export * as MicrosoftCopilotStudioModel from './models/MicrosoftCopilotStudioMod
 export * as Modus_besuchsantwortsModel from './models/Modus_besuchsantwortsModel';
 export * as Modus_fragebogenfragesModel from './models/Modus_fragebogenfragesModel';
 export * as Modus_fragebogensModel from './models/Modus_fragebogensModel';
+export * as Modus_toursModel from './models/Modus_toursModel';
+export * as Modus_tourstoppsModel from './models/Modus_tourstoppsModel';
 export * as OpportunitiesModel from './models/OpportunitiesModel';
 export * as PhonecallsModel from './models/PhonecallsModel';
 export * as SystemusersModel from './models/SystemusersModel';
@@ -43,6 +45,8 @@ export * from './services/MicrosoftCopilotStudioService';
 export * from './services/Modus_besuchsantwortsService';
 export * from './services/Modus_fragebogenfragesService';
 export * from './services/Modus_fragebogensService';
+export * from './services/Modus_toursService';
+export * from './services/Modus_tourstoppsService';
 export * from './services/OpportunitiesService';
 export * from './services/PhonecallsService';
 export * from './services/SystemusersService';

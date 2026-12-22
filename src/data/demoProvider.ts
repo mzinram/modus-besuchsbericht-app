@@ -1,3 +1,4 @@
+import type { Tour } from '../domain/types';
 import type { DataProvider } from './provider';
 import { demoAccounts, demoContacts, demoPlannedVisits, demoQuestionnaires, demoRemoteReports } from './demoData';
 import { distanceKm } from '../lib/geo';
@@ -11,8 +12,32 @@ const demoUsers = [
 ];
 const daysAgo = (d: number) => new Date(Date.now() - d * 86400000).toISOString();
 
+/** Demo-Touren im Speicher */
+const demoTours = new Map<string, Tour>();
+
 export const demoProvider: DataProvider = {
   mode: 'demo',
+  async listTours() {
+    await delay();
+    return [...demoTours.values()]
+      .sort((a, b) => b.date.localeCompare(a.date))
+      .map((t) => ({ id: t.id!, name: t.name, date: t.date, status: t.status, stopCount: t.stops.length, distanceKm: t.distanceKm, durationMinutes: t.durationMinutes }));
+  },
+  async loadTour(id) {
+    await delay();
+    const t = demoTours.get(id);
+    if (!t) throw new Error('Tour nicht gefunden');
+    return structuredClone(t);
+  },
+  async saveTour(t) {
+    await delay();
+    const id = t.id ?? crypto.randomUUID();
+    demoTours.set(id, { ...structuredClone(t), id });
+    return id;
+  },
+  async deleteTour(id) {
+    demoTours.delete(id);
+  },
   async getCustomerOverview() {
     await delay();
     return {

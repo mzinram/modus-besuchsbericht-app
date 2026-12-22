@@ -143,6 +143,53 @@ export interface CrmActivity {
   description?: string;
 }
 
+/** Gespeicherte Tour (Dataverse-Tabellen modus_tour / modus_tourstopp) */
+export type TourStatus = 'geplant' | 'unterwegs' | 'abgeschlossen' | 'abgebrochen';
+export type TourStopStatus = 'offen' | 'besucht' | 'übersprungen';
+
+export interface TourStop {
+  id?: string;
+  /** 1 = erster Stopp */
+  order: number;
+  accountId?: string;
+  name: string;
+  address?: string;
+  lat?: number;
+  lon?: number;
+  /** Anfahrt vom vorherigen Punkt */
+  legMinutes?: number;
+  legKm?: number;
+  status: TourStopStatus;
+  visitReportId?: string;
+}
+
+export interface Tour {
+  id?: string;
+  name: string;
+  /** YYYY-MM-DD */
+  date: string;
+  status: TourStatus;
+  startLabel?: string;
+  startLat?: number;
+  startLon?: number;
+  optimized: boolean;
+  distanceKm?: number;
+  durationMinutes?: number;
+  navigationUrl?: string;
+  description?: string;
+  stops: TourStop[];
+}
+
+export interface TourSummary {
+  id: string;
+  name: string;
+  date: string;
+  status: TourStatus;
+  stopCount?: number;
+  distanceKm?: number;
+  durationMinutes?: number;
+}
+
 /** Kundenübersicht (360°) für das Overlay im Bericht */
 export interface CustomerProfile {
   accountNumber?: string;

@@ -372,6 +372,20 @@ export const dataSourcesInfo = {
     "dataSourceType": "Dataverse",
     "apis": {}
   },
+  "modus_tours": {
+    "tableId": "",
+    "version": "",
+    "primaryKey": "modus_tourid",
+    "dataSourceType": "Dataverse",
+    "apis": {}
+  },
+  "modus_tourstopps": {
+    "tableId": "",
+    "version": "",
+    "primaryKey": "modus_tourstoppid",
+    "dataSourceType": "Dataverse",
+    "apis": {}
+  },
   "opportunities": {
     "tableId": "",
     "version": "",

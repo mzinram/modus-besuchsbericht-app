@@ -6,6 +6,7 @@ import { LocationCheckmarkRegular,
 } from '@fluentui/react-icons';
 import { useApp, type NewReportOptions } from '../AppState';
 import { NavigateButton } from '../components/NavigateButton';
+import { TourList } from '../components/TourList';
 import { Badge, Button, EmptyState, LinkButton, Notice, Segmented, Spinner, TextInput } from '../components/ui';
 import { distanceKm, formatAddress, formatDistance, multiStopRouteUrl } from '../lib/geo';
 import type { Account, RemoteReportSummary, VisitMode, VisitReport } from '../domain/types';
@@ -14,6 +15,9 @@ interface Props {
   onOpenReport: (id: string) => void;
   onStart: (mode: VisitMode, account?: Account, subject?: string, opts?: NewReportOptions) => void;
   onMap: () => void;
+  onOpenTour: (id: string) => void;
+  onNewTour: () => void;
+  tourRefresh: number;
 }
 
 type Tab = 'alle' | 'mit' | 'ohne';
@@ -24,7 +28,7 @@ const dayMonth = (iso: string) => {
 };
 const time = (iso: string) => new Date(iso).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
 
-export function HomePage({ onOpenReport, onStart, onMap }: Props) {
+export function HomePage({ onOpenReport, onStart, onMap, onOpenTour, onNewTour, tourRefresh }: Props) {
   const { loading, plannedVisits, accounts, accountById, position, host, reports, questionnaires, provider, openRemoteReport, online } = useApp();
 
   // ---------- Berichte aus Dataverse ----------
@@ -249,6 +253,8 @@ export function HomePage({ onOpenReport, onStart, onMap }: Props) {
               })}
             </section>
           )}
+
+          <TourList refresh={tourRefresh} onOpen={onOpenTour} onNew={onNewTour} />
 
           <section className="card">
             <div className="panel-head">
